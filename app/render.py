@@ -1,6 +1,7 @@
 from html import escape
 from zoneinfo import ZoneInfo
 
+from .compliance import IMAGE_CREDIT, ai_meta_html, ai_notice
 from .models import Briefing, BriefingEvent
 
 KIND_LABEL = {"fact": "Γεγονός", "estimate": "Εκτίμηση", "commentary": "Σχολιασμός"}
@@ -22,6 +23,7 @@ ul{padding-left:1.1rem} .sub{font-weight:600;margin:.8rem 0 .2rem}
 .share{background:#f7f8fa;border-radius:8px;padding:.6rem .8rem;margin-top:.8rem}
 .share textarea{width:100%;min-height:5rem;font:inherit;font-size:.85rem;margin:.3rem 0}
 .share a,.share button{font-size:.8rem;margin-right:.4rem}
+.ai{border-left:4px solid #c9a227;background:#fbf6e6;padding:.6rem .9rem;border-radius:6px;font-size:.88rem;margin:1rem 0}
 """
 
 JS = """
@@ -52,11 +54,13 @@ def _share(ev: BriefingEvent, key: str) -> str:
 def render_html(b: Briefing, tz: str = "Europe/Athens") -> str:
     parts = [
         f"<!DOCTYPE html><html lang='el'><head><meta charset='utf-8'><title>{escape(b.title)}</title>"
+        f"{ai_meta_html(b.llm_model, b.title, b.created_at.isoformat())}"
         f"<style>{CSS}</style><script>{JS}</script></head><body>",
         f"<h1>{escape(b.title)}</h1>",
         f"<div class='meta'>Περίοδος {_ts(b.period_from, tz)} - {_ts(b.period_to, tz)} · "
         f"{b.stats.articles_count} άρθρα · {b.stats.events_count} γεγονότα · {b.stats.sources_count} πηγές · "
         f"AI: {escape(b.llm_model)}</div>",
+        f"<p class='ai' role='note'><strong>Περιεχόμενο τεχνητής νοημοσύνης.</strong> {escape(ai_notice(b.llm_model))}</p>",
     ]
     for si, sec in enumerate(b.sections):
         parts.append(f"<h2>{escape(sec.topic_name)}</h2>")
@@ -93,7 +97,8 @@ def render_html(b: Briefing, tz: str = "Europe/Athens") -> str:
                 img = (
                     f"<figure><a href='{escape(ev.image.url)}' target='_blank' rel='noopener'>"
                     f"<img src='{escape(ev.image.image_url)}' alt='' loading='lazy' referrerpolicy='no-referrer'></a>"
-                    f"<figcaption>Φωτ.: {escape(ev.image.source_name)}</figcaption></figure>"
+                    f"<figcaption>{escape(IMAGE_CREDIT.format(source=ev.image.source_name))} · "
+                    f"<a href='{escape(ev.image.url)}' target='_blank' rel='noopener'>πρωτότυπο άρθρο</a></figcaption></figure>"
                 )
             parts.append(
                 f"<div class='ev'><span class='tag imp-{s.importance}'>Σημασία: {IMP_LABEL[s.importance]}</span>"
@@ -101,7 +106,7 @@ def render_html(b: Briefing, tz: str = "Europe/Athens") -> str:
                 f"<h3>{escape(s.title)}</h3>{img}<p>{escape(s.summary)}</p>"
                 f"<div class='sub'>Εξελίξεις</div><ul>{devs}</ul>{lists}"
                 f"<div class='sub'>Ανάλυση</div><p>{escape(s.analysis)}</p>"
-                f"<div class='sub'>Εκτίμηση</div><p><em>{escape(s.assessment)}</em></p>"
+                f"<div class='sub'>Εκτίμηση (ΤΝ)</div><p><em>{escape(s.assessment)}</em></p>"
                 f"<div class='sub'>Πηγές</div><ul class='src'>{srcs}</ul>"
                 f"{_share(ev, f'e{si}-{ei}')}</div>"
             )

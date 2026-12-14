@@ -1,5 +1,6 @@
 from urllib.parse import quote, urlencode
 
+from .compliance import SOCIAL_LABEL, label_post
 from .llm import LLMProvider, inline_refs
 from .models import BriefingEvent, SharePack, SocialPosts
 
@@ -14,6 +15,7 @@ Rules:
 - Do not include your own opinion. Do not copy sentences from the source articles.
 - Name the source outlet when stating a fact ("όπως μεταδίδει η ΕΡΤ").
 - Do not include any URL; the link is added automatically.
+- Do not add an AI disclosure; it is appended automatically.
 - Neutral, factual tone. No clickbait, no emojis except at most one in the Facebook post."""
 
 
@@ -34,8 +36,8 @@ def primary_source_url(ev: BriefingEvent) -> str:
     return min(refs, key=lambda r: r.published_at).url
 
 
-def fit_x(text: str) -> str:
-    room = X_LIMIT - X_URL_LEN - 1
+def fit_x(text: str, reserve: int = 0) -> str:
+    room = X_LIMIT - X_URL_LEN - 1 - reserve
     return text if len(text) <= room else text[: room - 1].rstrip() + "…"
 
 
@@ -51,6 +53,11 @@ def share_intents(posts: SocialPosts, url: str) -> dict[str, str]:
 def build_share_pack(llm: LLMProvider, ev: BriefingEvent) -> SharePack:
     raw = llm.generate_json(SYSTEM, _event_brief(ev), inline_refs(SocialPosts.model_json_schema()), "submit_posts")
     posts = SocialPosts.model_validate(raw)
-    posts = posts.model_copy(update={"x": fit_x(posts.x)})
+    # AI label on every post (AI Act Art. 50(4)); X text is trimmed to leave room for it
+    posts = SocialPosts(
+        linkedin=label_post(posts.linkedin),
+        facebook=label_post(posts.facebook),
+        x=label_post(fit_x(posts.x, reserve=len(SOCIAL_LABEL) + 1)),
+    )
     url = primary_source_url(ev)
     return SharePack(url=url, posts=posts, intents=share_intents(posts, url))

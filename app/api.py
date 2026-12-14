@@ -1,11 +1,12 @@
 from functools import lru_cache
 
-from fastapi import FastAPI, HTTPException
+from fastapi import FastAPI, HTTPException, Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import HTMLResponse
 from pydantic import BaseModel, Field
 
 from .briefing import generate_briefing
+from .compliance import AI_HEADER
 from .config import load_sources, load_topics, settings
 from .embed import E5Embedder
 from .ingest import run_ingest
@@ -16,7 +17,18 @@ from .repo import MongoRepo
 from .social import build_share_pack
 
 app = FastAPI(title="Nima API", version="0.1.0")
-app.add_middleware(CORSMiddleware, allow_origins=settings.cors_origins, allow_methods=["*"], allow_headers=["*"])
+app.add_middleware(CORSMiddleware, allow_origins=settings.cors_origins, allow_methods=["*"], allow_headers=["*"], expose_headers=[AI_HEADER])
+
+AI_PATHS = ("/api/v1/briefings", "/api/v1/ask")
+
+
+@app.middleware("http")
+async def mark_ai_output(request: Request, call_next):
+    # Machine-readable marking of AI-generated responses (AI Act Art. 50(2))
+    resp = await call_next(request)
+    if request.url.path.startswith(AI_PATHS):
+        resp.headers[AI_HEADER] = "true"
+    return resp
 
 
 @lru_cache
