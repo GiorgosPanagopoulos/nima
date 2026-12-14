@@ -1,7 +1,7 @@
 // Minimal stroke icons (24x24), inlined so the app needs no icon CDN.
 const P: Record<string, string> = {
   general: "M4 5h16v14H4zM8 9h8M8 13h8M8 17h5",
-  greece: "M12 3l8 4v2H4V7zM6 10v7M10 10v7M14 10v7M18 10v7M3 20h18",
+  greece: "M5 21V4M5 4h13l-2.5 4L18 12H5",
   "greek-politics": "M4 21h16M6 18V10M10 18V10M14 18V10M18 18V10M3 10l9-6 9 6z",
   international: "M12 3a9 9 0 100 18 9 9 0 000-18zM3 12h18M12 3c3 3.5 3 14.5 0 18M12 3c-3 3.5-3 14.5 0 18",
   defence: "M12 3l8 3v6c0 4.5-3.5 8-8 9-4.5-1-8-4.5-8-9V6z",
