@@ -4,6 +4,9 @@ import { api } from "../api/client";
 import type { Briefing } from "../api/types";
 import EmailButton from "../components/EmailButton";
 import EventCard from "../components/EventCard";
+import Hero from "../components/Hero";
+import Insights from "../components/Insights";
+import Mosaic from "../components/Mosaic";
 import StatTile from "../components/StatTile";
 import { ErrorBox, Loading } from "../components/Status";
 import { fmtDateTime, hoursBetween } from "../lib/format";
@@ -33,6 +36,16 @@ function BriefingView({ b, onChange }: { b: Briefing; onChange: (b: Briefing) =>
     [b],
   );
   const shown = tab === ALL ? b.sections : b.sections.filter((s) => s.topic_id === tab);
+  const rank = { high: 2, medium: 1, low: 0 } as const;
+  const top = b.sections
+    .flatMap((s, si) => s.events.map((e, ei) => ({ e, si, ei, s })))
+    .sort((x, y) => rank[y.e.synthesis.importance] - rank[x.e.synthesis.importance] || y.e.independent_sources - x.e.independent_sources)[0];
+  const anchor = (si: number, ei: number) => `ev-${si}-${ei}`;
+  const openTop = () => {
+    if (!top) return;
+    setTab(ALL);
+    requestAnimationFrame(() => document.getElementById(anchor(top.si, top.ei))?.scrollIntoView({ block: "start" }));
+  };
 
   const regenerate = (si: number, ei: number) => async () => {
     const share = await api.regenerateShare(b.id, si, ei);
@@ -64,12 +77,16 @@ function BriefingView({ b, onChange }: { b: Briefing; onChange: (b: Briefing) =>
         </div>
       </header>
 
+      {top && <Hero event={top.e} topicId={top.s.topic_id} topicName={top.s.topic_name} onOpen={openTop} />}
+
       <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
         <StatTile i={0} label="Άρθρα" value={b.stats.articles_count} />
         <StatTile i={1} label="Γεγονότα" value={b.stats.events_count} />
         <StatTile i={2} label="Πηγές" value={b.stats.sources_count} />
         <StatTile i={3} label="Υψηλής σημασίας" value={high} accent={high > 0} />
       </div>
+
+      <Insights b={b} />
 
       {b.sections.length > 1 && (
         <div role="tablist" aria-label="Θεματικές" className="flex flex-wrap gap-2">
@@ -98,15 +115,19 @@ function BriefingView({ b, onChange }: { b: Briefing; onChange: (b: Briefing) =>
               <span className="font-mono text-sm font-normal text-ink-muted">{String(s.events.length).padStart(2, "0")}</span>
               <span className="h-px flex-1 bg-gradient-to-r from-gold/60 to-transparent" />
             </h2>
+            <Mosaic events={s.events} anchor={(ei) => anchor(si, ei)} />
             {s.events.map((e, ei) => (
+              <div key={`${b.id}-${si}-${ei}`} id={anchor(si, ei)} className="scroll-mt-20">
               <EventCard
-                key={`${b.id}-${si}-${ei}`}
+                briefingId={b.id}
+                section={si}
                 event={e}
                 topicId={s.topic_id}
                 index={ei}
                 defaultOpen={ei === 0}
                 onRegenerateShare={regenerate(si, ei)}
               />
+              </div>
             ))}
           </section>
         );

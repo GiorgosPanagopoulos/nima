@@ -2,7 +2,7 @@
 export type Kind = "fact" | "estimate" | "commentary";
 export type Importance = "low" | "medium" | "high";
 
-export interface Source { id: string; name: string; url: string; feed_url: string; enabled: boolean }
+export interface Source { id: string; name: string; url: string; feed_url: string; enabled: boolean; lang?: string }
 export interface Topic { id: string; name: string; description: string; keywords: string[]; match_all?: boolean }
 
 export interface Development { text: string; kind: Kind; article_ids: string[] }
@@ -60,7 +60,7 @@ export interface Briefing {
 export type BriefingSummary = Pick<Briefing, "id" | "title" | "created_at" | "stats" | "type">;
 
 export interface GenerateResult { id: string; stats: BriefingStats; errors: string[] }
-export interface IngestResult { [k: string]: unknown }
+
 
 export interface EmailPrefs {
   enabled: boolean;
@@ -69,6 +69,7 @@ export interface EmailPrefs {
   times: string[]; // "HH:MM", local time
   hours: number;
   only_if_high: boolean;
+  follow_alerts: boolean;
 }
 export interface Preferences { topic_ids: string[]; email: EmailPrefs }
 
@@ -81,3 +82,37 @@ export interface AppConfig {
 }
 
 export interface DigestResult { sent: boolean; reason?: string; briefing_id?: string; recipients?: number }
+
+export interface StoryUpdate {
+  article_id: string;
+  source_name: string;
+  title: string;
+  url: string;
+  published_at: string;
+  image_url: string | null;
+  similarity: number;
+  found_at: string;
+  seen: boolean;
+  notified: boolean;
+}
+
+export interface FollowedStory {
+  id: string;
+  event_key: string;
+  title: string;
+  summary: string;
+  topic_id: string | null;
+  briefing_id: string;
+  image_url: string | null;
+  created_at: string;
+  last_checked_at: string;
+  updates: StoryUpdate[];
+  unseen: number;
+}
+
+export interface IngestReport {
+  sources: Record<string, { fetched: number; new: number; error: string | null }>;
+  follows: { stories_updated: number; new_articles: number; emailed: boolean };
+}
+
+export const eventKey = (ids: string[]) => [...ids].sort().join(",");

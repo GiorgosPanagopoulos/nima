@@ -1,5 +1,5 @@
 import type {
-  AppConfig, Briefing, BriefingSummary, DigestResult, GenerateResult, IngestResult, Preferences, SharePack, Source, Topic,
+  AppConfig, Briefing, BriefingSummary, DigestResult, FollowedStory, GenerateResult, IngestReport, Preferences, SharePack, Source, Topic,
 } from "./types";
 
 const BASE = (import.meta.env.VITE_API_BASE ?? "").replace(/\/$/, "") + "/api/v1";
@@ -24,13 +24,13 @@ async function req<T>(path: string, init?: RequestInit): Promise<T> {
     } catch { /* non-JSON error */ }
     throw new ApiError(res.status, msg);
   }
-  return res.json() as Promise<T>;
+  return (res.status === 204 ? null : res.json()) as Promise<T>;
 }
 
 export const api = {
   topics: () => req<Topic[]>("/topics"),
   sources: () => req<Source[]>("/sources"),
-  ingest: () => req<IngestResult>("/ingest", { method: "POST" }),
+  ingest: () => req<IngestReport>("/ingest", { method: "POST" }),
   briefings: (limit = 50) => req<BriefingSummary[]>(`/briefings?limit=${limit}`),
   briefing: (id: string) => req<Briefing>(`/briefings/${encodeURIComponent(id)}`),
   generate: (hours: number, topic_ids: string[] | null) =>
@@ -45,6 +45,12 @@ export const api = {
       method: "POST",
       body: JSON.stringify({ to }),
     }),
+  follows: () => req<FollowedStory[]>("/follows"),
+  follow: (briefing_id: string, section: number, event: number) =>
+    req<FollowedStory>("/follows", { method: "POST", body: JSON.stringify({ briefing_id, section, event }) }),
+  unfollow: (id: string) => req<null>(`/follows/${encodeURIComponent(id)}`, { method: "DELETE" }),
+  markSeen: (id: string) => req<FollowedStory>(`/follows/${encodeURIComponent(id)}/seen`, { method: "POST" }),
+  checkFollows: () => req<IngestReport["follows"]>("/follows/check", { method: "POST" }),
   runDigest: () => req<DigestResult>("/digest/run", { method: "POST" }),
   htmlUrl: (id: string) => `${BASE}/briefings/${encodeURIComponent(id)}/html`,
 };

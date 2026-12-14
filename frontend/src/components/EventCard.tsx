@@ -3,10 +3,13 @@ import type { BriefingEvent } from "../api/types";
 import { fmtTime, latest } from "../lib/format";
 import { Chip, ImportanceBadge, KindBadge } from "./Badges";
 import EventImage from "./EventImage";
+import FollowButton from "./FollowButton";
 import ShareBar from "./ShareBar";
 import SharePanel from "./SharePanel";
 
 interface Props {
+  briefingId: string;
+  section: number;
   event: BriefingEvent;
   topicId: string;
   defaultOpen: boolean;
@@ -14,7 +17,7 @@ interface Props {
   onRegenerateShare: () => Promise<void>;
 }
 
-export default function EventCard({ event, topicId, defaultOpen, index, onRegenerateShare }: Props) {
+export default function EventCard({ briefingId, section, event, topicId, defaultOpen, index, onRegenerateShare }: Props) {
   const [open, setOpen] = useState(defaultOpen);
   const s = event.synthesis;
   // Citation numbers and URLs come only from stored sources; unknown ids are dropped.
@@ -44,12 +47,15 @@ export default function EventCard({ event, topicId, defaultOpen, index, onRegene
           </Chip>
           {updated && <Chip><span className="font-mono">{updated}</span></Chip>}
         </div>
-        <ShareBar event={event} />
+        <div className="flex flex-wrap items-center gap-2">
+          <FollowButton briefingId={briefingId} section={section} index={index} event={event} />
+          <ShareBar event={event} />
+        </div>
       </div>
 
       <div className="flex flex-wrap items-start gap-5">
         <div className={`transition-[flex-basis] duration-500 max-sm:basis-full ${open ? "basis-[360px]" : "basis-36"} shrink-0 grow-0`}>
-          <EventImage image={event.image} topicId={topicId} size={open ? "hero" : "thumb"} />
+          <EventImage src={event.image?.image_url} href={event.image?.url} credit={event.image?.source_name} topicId={topicId} size={open ? "hero" : "thumb"} />
         </div>
         <div className="flex min-w-0 flex-[1_1_300px] flex-col gap-2">
           <h3 className={`m-0 font-semibold text-ink-strong transition-[font-size] duration-300 ${open ? "text-[22px]" : "text-lg"}`}>{s.title}</h3>
@@ -65,7 +71,7 @@ export default function EventCard({ event, topicId, defaultOpen, index, onRegene
         </div>
       </div>
 
-      <div className="collapse" data-open={open}>
+      <div className="nima-collapse" data-open={open} inert={!open}>
         <div>
           <div className="flex flex-col gap-4 pt-1">
             {s.key_developments.length > 0 && (

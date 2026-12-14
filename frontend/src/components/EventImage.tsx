@@ -1,11 +1,18 @@
 import { useState } from "react";
-import type { SourceRef } from "../api/types";
 import { TopicIcon } from "../lib/icons";
 
 /** Photo from the original article (hotlinked, credited), or a generated placeholder so every item has a visual. */
-export default function EventImage({ image, topicId, size }: { image: SourceRef | null; topicId: string; size: "thumb" | "hero" }) {
+interface Props {
+  src: string | null | undefined;
+  href?: string; // original article
+  credit?: string; // outlet name for "Φωτ.:"
+  topicId: string;
+  size: "thumb" | "hero";
+}
+
+export default function EventImage({ src, href, credit, topicId, size }: Props) {
   const [failed, setFailed] = useState(false);
-  const ok = image?.image_url && !failed;
+  const ok = src && !failed;
   const box = size === "thumb" ? "h-24 w-36 flex-[0_0_144px] max-sm:h-40 max-sm:w-full max-sm:flex-auto" : "aspect-video w-full";
 
   if (!ok) {
@@ -18,7 +25,7 @@ export default function EventImage({ image, topicId, size }: { image: SourceRef 
   }
   const img = (
     <img
-      src={image.image_url!}
+      src={src}
       alt=""
       loading="lazy"
       referrerPolicy="no-referrer"
@@ -28,10 +35,14 @@ export default function EventImage({ image, topicId, size }: { image: SourceRef 
   );
   return (
     <figure className={`m-0 flex flex-col gap-1.5 ${size === "thumb" ? "flex-[0_0_144px] max-sm:flex-auto" : ""}`}>
-      <a href={image.url} target="_blank" rel="noopener noreferrer" className={`group/img block overflow-hidden rounded-lg bg-chip ${box}`} title={`Άνοιγμα άρθρου: ${image.source_name}`}>
-        {img}
-      </a>
-      <figcaption className="font-mono text-[11px] text-ink-muted">Φωτ.: {image.source_name}</figcaption>
+      {href ? (
+        <a href={href} target="_blank" rel="noopener noreferrer" className={`group/img block overflow-hidden rounded-lg bg-chip ${box}`} title={credit ? `Άνοιγμα άρθρου: ${credit}` : undefined}>
+          {img}
+        </a>
+      ) : (
+        <div className={`group/img overflow-hidden rounded-lg bg-chip ${box}`}>{img}</div>
+      )}
+      {credit && <figcaption className="font-mono text-[11px] text-ink-muted">Φωτ.: {credit}</figcaption>}
     </figure>
   );
 }

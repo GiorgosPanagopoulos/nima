@@ -16,7 +16,7 @@ export function Loading({ label = "Φόρτωση…", rows = 0 }: { label?: str
 
 export function ErrorBox({ error, onRetry }: { error: Error; onRetry?: () => void }) {
   return (
-    <div role="alert" className="fade-in flex flex-wrap items-center justify-between gap-3 rounded-lg border border-[#5c1d22] bg-high-bg px-4 py-3 text-sm text-high">
+    <div role="alert" className="fade-in flex flex-wrap items-center justify-between gap-3 rounded-lg border border-high/40 bg-high-bg px-4 py-3 text-sm text-high">
       <span>Σφάλμα: {error.message}</span>
       {onRetry && <button className="btn-secondary h-9" onClick={onRetry}>Ξανά</button>}
     </div>

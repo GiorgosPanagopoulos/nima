@@ -38,6 +38,7 @@ const UI: Record<string, string> = {
   new: "M12 5v14M5 12h14",
   topics: "M4 5h7v7H4zM13 5h7v7h-7zM4 14h7v6H4zM13 14h7v6h-7z",
   sources: "M5 19a1 1 0 100-.1M5 12a7 7 0 017 7M5 5a14 14 0 0114 14",
+  eye: "M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12zM12 9a3 3 0 100 6 3 3 0 000-6z",
   bell: "M6 16V11a6 6 0 0112 0v5l2 2H4zM10 20a2 2 0 004 0",
   mail: "M3 6h18v12H3zM3 7l9 6 9-6",
   check: "M5 12l5 5 9-10",
