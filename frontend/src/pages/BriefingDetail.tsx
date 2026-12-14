@@ -2,6 +2,7 @@ import { useMemo, useState } from "react";
 import { Link, useParams } from "react-router";
 import { api } from "../api/client";
 import type { Briefing } from "../api/types";
+import AiNotice from "../components/AiNotice";
 import EventCard from "../components/EventCard";
 import StatTile from "../components/StatTile";
 import { ErrorBox, Loading } from "../components/Status";
@@ -59,6 +60,8 @@ function BriefingView({ b, onChange }: { b: Briefing; onChange: (b: Briefing) =>
           <Link to="/new" className="btn-primary hover:no-underline">Νέο briefing</Link>
         </div>
       </header>
+
+      <AiNotice model={b.llm_model} />
 
       <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
         <StatTile label="Άρθρα" value={b.stats.articles_count} />
