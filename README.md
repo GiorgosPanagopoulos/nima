@@ -19,7 +19,7 @@ uvicorn app.api:app --reload    # http://localhost:8000/docs
 
 Την πρώτη φορά κατεβαίνει το embedding model (~470 MB).
 
-## Υπηρεσιακό περιβάλλον (on-prem)
+## Τοπική εκτέλεση (on-prem/offline)
 
 Στο `.env`:
 

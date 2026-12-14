@@ -31,7 +31,7 @@ class Settings(BaseSettings):
     max_events_per_topic: int = 5
     max_articles_per_event: int = 8
 
-    # Off in the service environment
+    # Off for local/offline deployments
     social_sharing_enabled: bool = True
 
     timezone: str = "Europe/Athens"
