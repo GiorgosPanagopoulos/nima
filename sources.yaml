@@ -1,0 +1,26 @@
+# Verify with: python -m app.cli check-sources
+sources:
+  - id: ertnews
+    name: ΕΡΤ News
+    url: https://www.ertnews.gr
+    feed_url: https://www.ertnews.gr/feed/        # verified, includes full text
+  - id: in
+    name: in.gr
+    url: https://www.in.gr
+    feed_url: https://www.in.gr/feed/             # verified, summary only
+  - id: protothema
+    name: Πρώτο Θέμα
+    url: https://www.protothema.gr
+    feed_url: https://www.protothema.gr/rss/      # verified, summary only
+  - id: naftemporiki
+    name: Ναυτεμπορική
+    url: https://www.naftemporiki.gr
+    feed_url: https://www.naftemporiki.gr/feed/   # verified, summary only
+  - id: kathimerini
+    name: Καθημερινή
+    url: https://www.kathimerini.gr
+    feed_url: https://www.kathimerini.gr/feed/    # unverified
+  - id: cnngr
+    name: CNN Greece
+    url: https://www.cnn.gr
+    feed_url: https://www.cnn.gr/?format=feed&type=rss   # unverified

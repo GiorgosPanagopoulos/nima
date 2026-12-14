@@ -1,0 +1,107 @@
+import argparse
+import json
+import logging
+import sys
+from pathlib import Path
+
+from .config import load_sources, settings
+
+
+def cmd_check_sources(_):
+    from .ingest import fetch_source
+
+    ok = True
+    for s in load_sources():
+        try:
+            arts = fetch_source(s)
+            full = sum(1 for a in arts if a.content)
+            print(f"OK   {s.id:<14} {len(arts):>3} items, {full} with full text  {s.feed_url}")
+            ok &= bool(arts)
+        except Exception as exc:
+            ok = False
+            print(f"FAIL {s.id:<14} {exc}  {s.feed_url}")
+    sys.exit(0 if ok else 1)
+
+
+def cmd_ingest(_):
+    from .ingest import run_ingest
+    from .repo import MongoRepo
+
+    print(json.dumps(run_ingest(load_sources(), MongoRepo(settings.mongo_uri, settings.mongo_db)), indent=2))
+
+
+def cmd_brief(args):
+    from .briefing import generate_briefing
+    from .config import load_topics
+    from .embed import E5Embedder
+    from .llm import make_provider
+    from .render import render_html
+    from .repo import MongoRepo
+
+    b = generate_briefing(
+        MongoRepo(settings.mongo_uri, settings.mongo_db),
+        make_provider(settings),
+        E5Embedder(settings.embedding_model),
+        load_topics(),
+        hours=args.hours,
+        topic_ids=args.topics.split(",") if args.topics else None,
+    )
+    out = Path(args.html or f"briefing-{b.id[:8]}.html")
+    out.write_text(render_html(b, settings.timezone), encoding="utf-8")
+    print(f"{b.title}: {b.stats.events_count} events, {b.stats.articles_count} articles -> {out}")
+    for e in b.errors:
+        print("  error:", e)
+
+
+def cmd_inspect(args):
+    """Show clusters and topic hits without calling the LLM, for threshold tuning."""
+    from datetime import datetime, timedelta, timezone
+
+    import numpy as np
+
+    from .briefing import ensure_embeddings
+    from .cluster import assign_topics, cluster_events, independent_count, origin_groups, topic_text
+    from .config import load_topics
+    from .embed import E5Embedder
+    from .repo import MongoRepo
+
+    repo = MongoRepo(settings.mongo_uri, settings.mongo_db)
+    emb = E5Embedder(settings.embedding_model)
+    arts = repo.articles_since(datetime.now(timezone.utc) - timedelta(hours=args.hours))
+    ensure_embeddings(repo, emb, arts)
+    vecs = np.asarray([a.embedding for a in arts], dtype=np.float32)
+    topics = load_topics()
+    hits = assign_topics(arts, vecs, topics, emb.embed([topic_text(t) for t in topics], "query"), settings.topic_threshold)
+    clusters = sorted(cluster_events(arts, vecs, settings.event_threshold), key=len, reverse=True)
+    print(f"{len(arts)} articles, {len(clusters)} clusters\n")
+    for idx in clusters[: args.top]:
+        group = [arts[i] for i in idx]
+        ind = independent_count(group, origin_groups(group, settings.near_dup_jaccard))
+        tids = sorted({t for i in idx for t in hits[i]})
+        print(f"[{len(idx)} articles, {ind} independent] topics={tids}")
+        for a in group[:6]:
+            print(f"   {a.source_name:<14} {a.title[:90]}")
+        print()
+
+
+def main():
+    logging.basicConfig(level=logging.INFO, format="%(levelname)s %(name)s: %(message)s")
+    p = argparse.ArgumentParser(prog="nima")
+    sub = p.add_subparsers(required=True)
+    sub.add_parser("check-sources").set_defaults(fn=cmd_check_sources)
+    sub.add_parser("ingest").set_defaults(fn=cmd_ingest)
+    b = sub.add_parser("brief")
+    b.add_argument("--hours", type=int, default=24)
+    b.add_argument("--topics", help="comma-separated topic ids")
+    b.add_argument("--html", help="output file")
+    b.set_defaults(fn=cmd_brief)
+    i = sub.add_parser("inspect")
+    i.add_argument("--hours", type=int, default=24)
+    i.add_argument("--top", type=int, default=20)
+    i.set_defaults(fn=cmd_inspect)
+    args = p.parse_args()
+    args.fn(args)
+
+
+if __name__ == "__main__":
+    main()

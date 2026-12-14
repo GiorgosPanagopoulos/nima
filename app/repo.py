@@ -1,0 +1,45 @@
+from datetime import datetime
+
+from pymongo import DESCENDING, MongoClient, UpdateOne
+
+from .models import Article, Briefing
+
+
+class MongoRepo:
+    def __init__(self, uri: str, db: str):
+        self.db = MongoClient(uri, tz_aware=True)[db]
+        self.db.articles.create_index([("published_at", DESCENDING)])
+        self.db.briefings.create_index([("created_at", DESCENDING)])
+
+    def upsert_articles(self, arts: list[Article]) -> int:
+        if not arts:
+            return 0
+        ops = []
+        for a in arts:
+            doc = a.to_doc()
+            _id = doc.pop("_id")
+            ops.append(UpdateOne({"_id": _id}, {"$setOnInsert": doc}, upsert=True))
+        return self.db.articles.bulk_write(ops, ordered=False).upserted_count
+
+    def articles_since(self, since: datetime) -> list[Article]:
+        cur = self.db.articles.find({"published_at": {"$gte": since}}).sort("published_at", 1)
+        return [Article.from_doc(d) for d in cur]
+
+    def set_embeddings(self, items: dict[str, list[float]]) -> None:
+        if items:
+            self.db.articles.bulk_write(
+                [UpdateOne({"_id": k}, {"$set": {"embedding": v}}) for k, v in items.items()], ordered=False
+            )
+
+    def save_briefing(self, b: Briefing) -> None:
+        self.db.briefings.replace_one({"_id": b.id}, b.to_doc(), upsert=True)
+
+    def get_briefing(self, briefing_id: str) -> Briefing | None:
+        d = self.db.briefings.find_one({"_id": briefing_id})
+        return Briefing.from_doc(d) if d else None
+
+    def list_briefings(self, limit: int = 50) -> list[dict]:
+        cur = self.db.briefings.find(
+            {}, {"title": 1, "created_at": 1, "stats": 1, "type": 1}
+        ).sort("created_at", -1).limit(limit)
+        return [{**d, "id": d.pop("_id")} for d in cur]

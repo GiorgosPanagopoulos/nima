@@ -1,0 +1,51 @@
+from pathlib import Path
+from typing import Literal
+
+import yaml
+from pydantic_settings import BaseSettings, SettingsConfigDict
+
+from .models import Source, Topic
+
+ROOT = Path(__file__).resolve().parent.parent
+
+
+class Settings(BaseSettings):
+    model_config = SettingsConfigDict(env_file=ROOT / ".env", extra="ignore")
+
+    mongo_uri: str = "mongodb://localhost:27017"
+    mongo_db: str = "nima"
+
+    llm_provider: Literal["anthropic", "openai_compat"] = "anthropic"
+    llm_model: str = "claude-sonnet-5-5"
+    anthropic_api_key: str | None = None
+    # Ollama / vLLM / any OpenAI-compatible endpoint (on-prem)
+    openai_base_url: str = "http://localhost:11434/v1"
+    openai_api_key: str = "local"
+
+    embedding_model: str = "intfloat/multilingual-e5-small"
+
+    # Tune after a few real runs (python -m app.cli inspect)
+    topic_threshold: float = 0.82
+    event_threshold: float = 0.88
+    near_dup_jaccard: float = 0.5
+    max_events_per_topic: int = 5
+    max_articles_per_event: int = 8
+
+    # Off in the service environment
+    social_sharing_enabled: bool = True
+
+    timezone: str = "Europe/Athens"
+    cors_origins: list[str] = ["http://localhost:5173"]
+
+
+settings = Settings()
+
+
+def load_sources(path: Path = ROOT / "sources.yaml") -> list[Source]:
+    data = yaml.safe_load(path.read_text(encoding="utf-8"))
+    return [Source.model_validate(s) for s in data["sources"]]
+
+
+def load_topics(path: Path = ROOT / "topics.yaml") -> list[Topic]:
+    data = yaml.safe_load(path.read_text(encoding="utf-8"))
+    return [Topic.model_validate(t) for t in data["topics"]]

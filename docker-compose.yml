@@ -1,0 +1,16 @@
+services:
+  mongo:
+    image: mongo:7
+    ports: ["27017:27017"]
+    volumes: [mongo-data:/data/db]
+
+  # On-prem LLM for the service environment: docker compose --profile local-llm up
+  ollama:
+    image: ollama/ollama
+    profiles: [local-llm]
+    ports: ["11434:11434"]
+    volumes: [ollama-data:/root/.ollama]
+
+volumes:
+  mongo-data:
+  ollama-data:
