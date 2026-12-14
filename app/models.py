@@ -1,7 +1,8 @@
+import re
 from datetime import datetime
-from typing import Literal
+from typing import Annotated, Literal
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, field_validator
 
 
 class Source(BaseModel):
@@ -17,6 +18,7 @@ class Topic(BaseModel):
     name: str
     description: str
     keywords: list[str] = []
+    match_all: bool = False  # "Γενικά": every event is a candidate, ranked by independent sources
 
 
 class _Doc(BaseModel):
@@ -131,3 +133,33 @@ class Briefing(_Doc):
     sections: list[BriefingSection]
     stats: BriefingStats
     errors: list[str] = []
+
+
+# ---- User preferences (single profile until accounts exist) ----
+
+HHMM = r"^([01]\d|2[0-3]):[0-5]\d$"
+
+
+class EmailPrefs(BaseModel):
+    enabled: bool = False
+    recipients: list[str] = Field(default_factory=list, max_length=20)
+    topic_ids: list[str] | None = None  # None: same as followed topics
+    times: list[Annotated[str, Field(pattern=HHMM)]] = Field(default_factory=lambda: ["08:00"], max_length=12)
+    hours: int = Field(24, ge=1, le=168)
+    only_if_high: bool = False
+
+    @field_validator("recipients")
+    @classmethod
+    def _emails(cls, v: list[str]) -> list[str]:
+        out = []
+        for e in (x.strip() for x in v):
+            if not re.fullmatch(r"[^@\s<>,;]+@[^@\s<>,;]+\.[^@\s<>,;]+", e):
+                raise ValueError(f"invalid email: {e}")
+            if e.lower() not in {o.lower() for o in out}:
+                out.append(e)
+        return out
+
+
+class Preferences(BaseModel):
+    topic_ids: list[str] = Field(default_factory=lambda: ["general", "greece", "greek-politics", "economy", "defence"])
+    email: EmailPrefs = Field(default_factory=EmailPrefs)

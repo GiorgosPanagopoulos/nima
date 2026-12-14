@@ -2,7 +2,9 @@ from datetime import datetime
 
 from pymongo import DESCENDING, MongoClient, UpdateOne
 
-from .models import Article, Briefing
+from .models import Article, Briefing, Preferences
+
+PREFS_ID = "default"
 
 
 class MongoRepo:
@@ -43,3 +45,25 @@ class MongoRepo:
             {}, {"title": 1, "created_at": 1, "stats": 1, "type": 1}
         ).sort("created_at", -1).limit(limit)
         return [{**d, "id": d.pop("_id")} for d in cur]
+
+    def get_preferences(self) -> Preferences:
+        d = self.db.preferences.find_one({"_id": PREFS_ID}) or {}
+        d.pop("_id", None)
+        d.pop("last_digest_slot", None)
+        return Preferences.model_validate(d)
+
+    def save_preferences(self, p: Preferences) -> None:
+        self.db.preferences.update_one({"_id": PREFS_ID}, {"$set": p.model_dump()}, upsert=True)
+
+    def claim_digest_slot(self, slot: str) -> bool:
+        """Atomically mark a schedule slot as sent; False if another run already claimed it."""
+        r = self.db.preferences.update_one(
+            {"_id": PREFS_ID, "last_digest_slot": {"$ne": slot}}, {"$set": {"last_digest_slot": slot}}, upsert=False
+        )
+        if r.matched_count:
+            return True
+        # no prefs doc yet
+        if not self.db.preferences.find_one({"_id": PREFS_ID}):
+            self.db.preferences.insert_one({"_id": PREFS_ID, "last_digest_slot": slot})
+            return True
+        return False

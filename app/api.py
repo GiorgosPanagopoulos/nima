@@ -1,3 +1,4 @@
+from contextlib import asynccontextmanager
 from functools import lru_cache
 
 from fastapi import FastAPI, HTTPException
@@ -10,12 +11,26 @@ from .config import load_sources, load_topics, settings
 from .embed import E5Embedder
 from .ingest import run_ingest
 from .llm import make_provider
-from .models import Briefing
+from .mailer import EmailNotConfigured, build_message, smtp_sender
+from .models import Briefing, Preferences
 from .render import render_html
 from .repo import MongoRepo
 from .social import build_share_pack
 
-app = FastAPI(title="Nima API", version="0.1.0")
+@asynccontextmanager
+async def lifespan(_app: FastAPI):
+    sched = None
+    if settings.scheduler_enabled:
+        from .digest import Scheduler
+
+        sched = Scheduler(lambda: _digest_job, repo(), settings)
+        sched.start()
+    yield
+    if sched:
+        sched.stop()
+
+
+app = FastAPI(title="Nima API", version="0.2.0", lifespan=lifespan)
 app.add_middleware(CORSMiddleware, allow_origins=settings.cors_origins, allow_methods=["*"], allow_headers=["*"])
 
 
@@ -47,6 +62,75 @@ def _get(briefing_id: str) -> Briefing:
 
 
 # Sync handlers run in FastAPI's threadpool; move to a worker (ARQ) when generation gets slow.
+
+@app.get("/api/v1/config")
+def config():
+    return {
+        "llm_model": settings.llm_model,
+        "social_sharing_enabled": settings.social_sharing_enabled,
+        "email_configured": settings.email_configured,
+        "scheduler_enabled": settings.scheduler_enabled,
+        "timezone": settings.timezone,
+    }
+
+
+@app.get("/api/v1/preferences", response_model=Preferences)
+def get_preferences():
+    return repo().get_preferences()
+
+
+@app.put("/api/v1/preferences", response_model=Preferences)
+def put_preferences(p: Preferences):
+    known = {t.id for t in load_topics()}
+    unknown = (set(p.topic_ids) | set(p.email.topic_ids or [])) - known
+    if unknown:
+        raise HTTPException(422, f"unknown topics: {', '.join(sorted(unknown))}")
+    repo().save_preferences(p)
+    return p
+
+
+class EmailRequest(BaseModel):
+    to: list[str] | None = None  # default: recipients from preferences
+
+
+def _sender():
+    try:
+        return smtp_sender(settings)
+    except EmailNotConfigured as exc:
+        raise HTTPException(409, str(exc))
+
+
+@app.post("/api/v1/briefings/{briefing_id}/email")
+def email_briefing(briefing_id: str, req: EmailRequest):
+    b = _get(briefing_id)
+    send = _sender()
+    to = req.to if req.to is not None else repo().get_preferences().email.recipients
+    try:
+        to = Preferences.model_validate({"email": {"recipients": to}}).email.recipients
+        msg = build_message(b, to, settings)
+    except ValueError as exc:
+        raise HTTPException(422, str(exc))
+    try:
+        send(msg)
+    except Exception as exc:
+        raise HTTPException(502, f"SMTP error: {exc}")
+    return {"sent": True, "recipients": len(to)}
+
+
+def _digest_job():
+    from .digest import run_digest
+
+    return run_digest(repo(), llm(), embedder(), load_topics(), load_sources(), settings, smtp_sender(settings))
+
+
+@app.post("/api/v1/digest/run")
+def run_digest_now():
+    _sender()
+    try:
+        return _digest_job()
+    except ValueError as exc:
+        raise HTTPException(422, str(exc))
+
 
 @app.get("/api/v1/topics")
 def topics():

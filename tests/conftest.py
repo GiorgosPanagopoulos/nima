@@ -45,6 +45,30 @@ class MemRepo:
     def save_briefing(self, b):
         self.briefings[b.id] = b
 
+    def get_briefing(self, briefing_id):
+        return self.briefings.get(briefing_id)
+
+    def list_briefings(self, limit=50):
+        return [{"id": b.id, "title": b.title, "created_at": b.created_at, "stats": b.stats.model_dump(), "type": b.type}
+                for b in sorted(self.briefings.values(), key=lambda b: b.created_at, reverse=True)[:limit]]
+
+    prefs = None
+    slots: set = set()
+
+    def get_preferences(self):
+        from app.models import Preferences
+
+        return self.prefs.model_copy(deep=True) if self.prefs else Preferences()
+
+    def save_preferences(self, p):
+        self.prefs = p
+
+    def claim_digest_slot(self, slot):
+        if slot in self.slots:
+            return False
+        self.slots = self.slots | {slot}
+        return True
+
 
 def make_article(i, source, title, body, minutes=0):
     return Article(
@@ -68,4 +92,8 @@ def cfg():
         near_dup_jaccard=0.5,
         anthropic_api_key=None,
         social_sharing_enabled=True,
+        og_image_fallback=False,  # tests pass fetch_image explicitly; never hit the network
+        smtp_host="smtp.test",
+        smtp_from="nima@test.gr",
+        public_url="https://nima.test",
     )
