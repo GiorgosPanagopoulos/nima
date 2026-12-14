@@ -61,3 +61,30 @@ export type BriefingSummary = Pick<Briefing, "id" | "title" | "created_at" | "st
 
 export interface GenerateResult { id: string; stats: BriefingStats; errors: string[] }
 export interface IngestResult { [k: string]: unknown }
+
+// Mirrors app/ask.py
+export interface SearchHit {
+  article_id: string;
+  source_name: string;
+  title: string;
+  url: string;
+  published_at: string;
+  snippet: string;
+  score: number;
+  origin_group: number;
+}
+
+export interface Citation { n: number; article_id: string; source_name: string; title: string; url: string; published_at: string }
+export interface AnswerClaim { text: string; kind: Kind; citations: number[] }
+
+export interface Answer {
+  question: string;
+  answerable: boolean;
+  claims: AnswerClaim[];
+  gaps: string;
+  citations: Citation[];
+  independent_sources: number;
+  retrieved: number;
+  period_hours: number;
+  llm_model: string;
+}

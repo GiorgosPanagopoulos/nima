@@ -1,5 +1,5 @@
 import type {
-  Briefing, BriefingSummary, GenerateResult, IngestResult, SharePack, Source, Topic,
+  Answer, Briefing, BriefingSummary, GenerateResult, IngestResult, SearchHit, SharePack, Source, Topic,
 } from "./types";
 
 const BASE = (import.meta.env.VITE_API_BASE ?? "").replace(/\/$/, "") + "/api/v1";
@@ -34,5 +34,9 @@ export const api = {
     req<GenerateResult>("/briefings/generate", { method: "POST", body: JSON.stringify({ hours, topic_ids }) }),
   regenerateShare: (id: string, s: number, e: number) =>
     req<SharePack>(`/briefings/${encodeURIComponent(id)}/sections/${s}/events/${e}/share`, { method: "POST" }),
+  search: (q: string, hours: number, signal?: AbortSignal) =>
+    req<SearchHit[]>(`/search?${new URLSearchParams({ q, hours: String(hours) })}`, { signal }),
+  ask: (question: string, hours: number, signal?: AbortSignal) =>
+    req<Answer>("/ask", { method: "POST", body: JSON.stringify({ question, hours }), signal }),
   htmlUrl: (id: string) => `${BASE}/briefings/${encodeURIComponent(id)}/html`,
 };
