@@ -71,17 +71,19 @@ export interface EmailPrefs {
   only_if_high: boolean;
   follow_alerts: boolean;
 }
-export interface Preferences { topic_ids: string[]; email: EmailPrefs }
+export interface PushPrefs { follow_alerts: boolean; briefings: boolean }
+export interface Preferences { topic_ids: string[]; email: EmailPrefs; push: PushPrefs }
 
 export interface AppConfig {
   llm_model: string;
   social_sharing_enabled: boolean;
   email_configured: boolean;
   scheduler_enabled: boolean;
+  push_configured: boolean;
   timezone: string;
 }
 
-export interface DigestResult { sent: boolean; reason?: string; briefing_id?: string; recipients?: number }
+export interface DigestResult { sent: boolean; reason?: string; briefing_id?: string; recipients?: number; push?: { sent: number; removed: number } }
 
 export interface StoryUpdate {
   article_id: string;

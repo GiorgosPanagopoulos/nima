@@ -30,6 +30,7 @@ class MemRepo:
         self.arts = {a.id: a for a in arts}
         self.briefings = {}
         self.follows = {}
+        self.push = {}
 
     def upsert_articles(self, arts):
         new = [a for a in arts if a.id not in self.arts]
@@ -55,6 +56,15 @@ class MemRepo:
 
     prefs = None
     slots: set = set()
+
+    def save_push(self, sub):
+        self.push[sub.id] = sub
+
+    def list_push(self):
+        return list(self.push.values())
+
+    def delete_push(self, sid):
+        return self.push.pop(sid, None) is not None
 
     def get_articles(self, ids):
         return [self.arts[i].model_copy() for i in ids if i in self.arts]

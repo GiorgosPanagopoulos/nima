@@ -93,9 +93,16 @@ def _digest_job():
     from .repo import MongoRepo
 
     repo = MongoRepo(settings.mongo_uri, settings.mongo_db)
+    from .mailer import EmailNotConfigured
+    from .push import maybe_sender
+
+    try:
+        send = smtp_sender(settings)
+    except EmailNotConfigured:
+        send = None
     return repo, lambda: run_digest(
         repo, make_provider(settings), E5Embedder(settings.embedding_model), load_topics(), load_sources(),
-        settings, smtp_sender(settings),
+        settings, send, push=maybe_sender(settings),
     )
 
 
@@ -110,7 +117,8 @@ def cmd_scheduler(_):
     from .digest import Scheduler
 
     from .embed import E5Embedder
-    from .follow import check_follows, notify_follows
+    from .follow import check_follows, notify_follows, push_follows
+    from .push import maybe_sender
     from .ingest import run_ingest
     from .mailer import EmailNotConfigured, smtp_sender
 
@@ -125,10 +133,19 @@ def cmd_scheduler(_):
         except EmailNotConfigured:
             send = None
         notify_follows(repo, found, settings, send)
+        push_follows(repo, found, maybe_sender(settings))
         return {"stories_updated": len(found)}
 
     print("scheduler running, Ctrl+C to stop")
     Scheduler(lambda: job, repo, settings, follow_job=follow_job).run_forever()
+
+
+def cmd_vapid_keys(_):
+    """Print a new VAPID key pair for Web Push; paste into .env."""
+    from .push import generate_vapid_keys
+
+    pub, priv = generate_vapid_keys()
+    print(f"VAPID_PUBLIC_KEY={pub}\nVAPID_PRIVATE_KEY={priv}\nVAPID_SUBJECT=mailto:you@example.com")
 
 
 def main():
@@ -148,6 +165,7 @@ def main():
     i.set_defaults(fn=cmd_inspect)
     sub.add_parser("digest").set_defaults(fn=cmd_digest)
     sub.add_parser("scheduler").set_defaults(fn=cmd_scheduler)
+    sub.add_parser("vapid-keys").set_defaults(fn=cmd_vapid_keys)
     args = p.parse_args()
     args.fn(args)
 

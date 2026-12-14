@@ -1,5 +1,5 @@
 // Nima service worker: offline app shell + last briefings. No third-party code.
-const VERSION = "nima-v1";
+const VERSION = "nima-v2";
 const SHELL = ["/", "/manifest.webmanifest", "/icons/icon-192.png"];
 const API_CACHE = "nima-api-v1";
 
@@ -53,4 +53,32 @@ self.addEventListener("fetch", (e) => {
         .catch(() => caches.match("/")),
     );
   }
+});
+
+// ---- Web Push ----
+self.addEventListener("push", (e) => {
+  let d = {};
+  try { d = e.data ? e.data.json() : {}; } catch { d = { body: e.data && e.data.text() }; }
+  e.waitUntil(
+    self.registration.showNotification(d.title || "Nima", {
+      body: d.body || "",
+      icon: "/icons/icon-192.png",
+      badge: "/icons/maskable-192.png",
+      tag: d.tag || undefined,
+      renotify: !!d.tag,
+      data: { url: d.url || "/" },
+    }),
+  );
+});
+
+self.addEventListener("notificationclick", (e) => {
+  e.notification.close();
+  const url = new URL(e.notification.data?.url || "/", self.location.origin).href;
+  e.waitUntil(
+    self.clients.matchAll({ type: "window", includeUncontrolled: true }).then((list) => {
+      const open = list.find((c) => c.url.startsWith(self.location.origin));
+      if (open) return open.navigate(url).then((c) => (c || open).focus());
+      return self.clients.openWindow(url);
+    }),
+  );
 });

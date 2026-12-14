@@ -22,7 +22,7 @@
 ![Vite](https://img.shields.io/badge/Vite-8-646CFF?style=for-the-badge&logo=vite&logoColor=white)
 ![Tailwind CSS](https://img.shields.io/badge/Tailwind_CSS-v4-06B6D4?style=for-the-badge&logo=tailwindcss&logoColor=white)
 ![PWA](https://img.shields.io/badge/PWA-installable-5A0FC8?style=for-the-badge&logo=pwa&logoColor=white)
-![Tests](https://img.shields.io/badge/tests-22_passing-2E7D4F?style=for-the-badge&logo=pytest&logoColor=white)
+![Tests](https://img.shields.io/badge/tests-27_passing-2E7D4F?style=for-the-badge&logo=pytest&logoColor=white)
 
 </div>
 
@@ -52,6 +52,7 @@ It runs with the Claude API, or fully locally with Ollama or vLLM and local embe
 | 🌍 | **Greek and international sources** | 13 feeds: ΕΡΤ, in.gr, Πρώτο Θέμα, Καθημερινή, Ναυτεμπορική, CNN Greece, BBC, The Guardian, Al Jazeera, DW, Politico Europe, Defense News, Ars Technica. The briefing is always in Greek. |
 | 🖼️ | **A photo on every story** | From the feed, or the article's `og:image` as a fallback. Hotlinked with credit (“Φωτ.: outlet”), never stored. |
 | 🔔 | **Follow a story** | Get notified, in the app and by email, when outlets publish new developments on a story you follow. Matching uses embeddings, with no LLM cost. |
+| 📲 | **Push notifications** | Web Push (VAPID) to phone and desktop when a followed story moves or a scheduled briefing is ready. Works on Android, desktop, and iOS 16.4+ once the app is on the Home Screen. |
 | ✉️ | **Email briefings** | Scheduled (e.g. 08:00 and 18:00) or on demand, with an option to send only when there is a high-importance story. |
 | 📤 | **Share** | X, LinkedIn, Facebook, email, the native share sheet on mobile, or copy link. Optional LLM-written post per platform. The link points to the outlet that broke the story. |
 | 📱 | **Mobile app (PWA)** | Installable on iOS and Android, with an offline copy of recent briefings, a bottom navigation bar and large touch targets. |
@@ -218,6 +219,14 @@ SCHEDULER_ENABLED=true            # or run: python -m app.cli scheduler
 
 Then set recipients, times and topics on the **Ειδοποιήσεις** page. Each time slot is recorded in the database, so a restart never sends the same briefing twice.
 
+### Push notifications
+
+```bash
+python -m app.cli vapid-keys      # prints VAPID_PUBLIC_KEY / VAPID_PRIVATE_KEY / VAPID_SUBJECT for .env
+```
+
+Then turn on notifications on **Ειδοποιήσεις** on each device. Subscriptions that the push service reports as gone are removed automatically.
+
 ### Install on your phone
 
 Serve the frontend over HTTPS. Then use **Add to Home Screen** in iOS Safari, or **Install app** in Chrome on Android.
@@ -237,6 +246,7 @@ Serve the frontend over HTTPS. Then use **Add to Home Screen** in iOS Safari, or
 | `OG_IMAGE_FALLBACK` | `true` | Fetch `og:image` when the feed has no photo |
 | `SOCIAL_SHARING_ENABLED` | `true` | LLM-written posts per platform |
 | `SMTP_*`, `PUBLIC_URL` | empty | Email delivery and links back to the app |
+| `VAPID_PUBLIC_KEY` / `VAPID_PRIVATE_KEY` / `VAPID_SUBJECT` | empty | Web Push keys (`cli vapid-keys`) |
 | `SCHEDULER_ENABLED` | `false` | Run the scheduler inside the API process (single worker) |
 
 ---
@@ -255,6 +265,7 @@ Serve the frontend over HTTPS. Then use **Add to Home Screen** in iOS Safari, or
 | `GET` `POST` | `/api/v1/follows` | List or follow a story |
 | `DELETE` | `/api/v1/follows/{id}` | Unfollow |
 | `POST` | `/api/v1/follows/{id}/seen`, `/follows/check` | Mark updates read, check now |
+| `GET` `POST` | `/api/v1/push/key`, `/push/subscribe`, `/push/unsubscribe`, `/push/test` | Web Push |
 | `POST` | `/api/v1/digest/run` | Build and email the scheduled briefing now |
 
 Interactive docs: `http://localhost:8000/docs`.
@@ -264,7 +275,7 @@ Interactive docs: `http://localhost:8000/docs`.
 ## 🧪 Tests
 
 ```bash
-pytest -q        # 22 tests, no network, no LLM, no MongoDB needed
+pytest -q        # 27 tests, no network, no LLM, no MongoDB needed
 ```
 
 The tests cover feed parsing and URL canonicalisation, accent-insensitive keyword stems, wire-copy detection, clustering, rejection of invented citation ids, synthesis retries, end-to-end briefing generation with a fake LLM and embedder, the `og:image` fallback, the `Γενικά` topic, preference validation, email rendering (text and HTML, no script), the once-per-slot scheduler, follow matching and alerts, and the preferences, email and follow API endpoints.
@@ -277,7 +288,7 @@ The tests cover feed parsing and URL canonicalisation, accent-insensitive keywor
 nima/
 ├── app/
 │   ├── api.py            REST API (FastAPI)
-│   ├── cli.py            check-sources · ingest · inspect · brief · digest · scheduler
+│   ├── cli.py            check-sources · ingest · inspect · brief · digest · scheduler · vapid-keys
 │   ├── ingest.py         RSS → articles
 │   ├── images.py         og:image fallback
 │   ├── embed.py          local e5 embeddings
@@ -287,6 +298,7 @@ nima/
 │   ├── follow.py         followed stories and alerts
 │   ├── digest.py         scheduled email briefings
 │   ├── mailer.py         SMTP, text and HTML email
+│   ├── push.py           Web Push (VAPID)
 │   ├── social.py         share intents and posts
 │   ├── render.py         printable / email HTML
 │   └── llm/              Anthropic and OpenAI-compatible providers
@@ -302,9 +314,8 @@ nima/
 ## 🔭 Roadmap
 
 - ✅ **v0.1**: RSS → clusters → cited synthesis, CLI and API
-- ✅ **v0.2**: user-selected topics, international sources, a photo on every story, email briefings, follow a story, share buttons, PWA, light/dark theme
+- ✅ **v0.2**: user-selected topics, international sources, a photo on every story, email briefings, follow a story, share buttons, PWA, Web Push, light/dark theme
 - 🔜 **Q&A over the news** with citations
-- 🔜 **Web Push** notifications on mobile, next to email
 - 🔜 **User accounts** with their own topics and follows
 - 🔜 **Background worker** (ARQ) for long generations, with real progress
 - 🔜 **Trend views**: topic volume over time, story timelines

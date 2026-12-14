@@ -162,9 +162,34 @@ class EmailPrefs(BaseModel):
         return out
 
 
+class PushPrefs(BaseModel):
+    follow_alerts: bool = True  # new developments on followed stories
+    briefings: bool = True  # a scheduled briefing is ready
+
+
 class Preferences(BaseModel):
     topic_ids: list[str] = Field(default_factory=lambda: ["general", "greece", "greek-politics", "economy", "defence"])
     email: EmailPrefs = Field(default_factory=EmailPrefs)
+    push: PushPrefs = Field(default_factory=PushPrefs)
+
+
+class PushKeys(BaseModel):
+    p256dh: str
+    auth: str
+
+
+class PushSubscription(BaseModel):
+    """Browser PushSubscription.toJSON(); id is derived from the endpoint."""
+
+    endpoint: str = Field(pattern=r"^https://")
+    keys: PushKeys
+    expirationTime: float | None = None
+
+    @property
+    def id(self) -> str:
+        import hashlib
+
+        return hashlib.sha1(self.endpoint.encode()).hexdigest()[:20]
 
 
 # ---- Followed stories ----
