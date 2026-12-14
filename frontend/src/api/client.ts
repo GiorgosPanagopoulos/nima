@@ -1,5 +1,5 @@
 import type {
-  Briefing, BriefingSummary, GenerateResult, IngestResult, SharePack, Source, Topic,
+  AppConfig, Briefing, BriefingSummary, DigestResult, GenerateResult, IngestResult, Preferences, SharePack, Source, Topic,
 } from "./types";
 
 const BASE = (import.meta.env.VITE_API_BASE ?? "").replace(/\/$/, "") + "/api/v1";
@@ -17,7 +17,10 @@ async function req<T>(path: string, init?: RequestInit): Promise<T> {
     let msg = res.statusText;
     try {
       const body = await res.json();
-      msg = typeof body.detail === "string" ? body.detail : JSON.stringify(body.detail ?? body);
+      const d = body.detail;
+      msg = typeof d === "string" ? d
+        : Array.isArray(d) ? d.map((e: { msg?: string }) => e.msg ?? JSON.stringify(e)).join("; ")
+        : JSON.stringify(d ?? body);
     } catch { /* non-JSON error */ }
     throw new ApiError(res.status, msg);
   }
@@ -34,5 +37,14 @@ export const api = {
     req<GenerateResult>("/briefings/generate", { method: "POST", body: JSON.stringify({ hours, topic_ids }) }),
   regenerateShare: (id: string, s: number, e: number) =>
     req<SharePack>(`/briefings/${encodeURIComponent(id)}/sections/${s}/events/${e}/share`, { method: "POST" }),
+  config: () => req<AppConfig>("/config"),
+  preferences: () => req<Preferences>("/preferences"),
+  savePreferences: (p: Preferences) => req<Preferences>("/preferences", { method: "PUT", body: JSON.stringify(p) }),
+  emailBriefing: (id: string, to: string[] | null) =>
+    req<{ sent: boolean; recipients: number }>(`/briefings/${encodeURIComponent(id)}/email`, {
+      method: "POST",
+      body: JSON.stringify({ to }),
+    }),
+  runDigest: () => req<DigestResult>("/digest/run", { method: "POST" }),
   htmlUrl: (id: string) => `${BASE}/briefings/${encodeURIComponent(id)}/html`,
 };

@@ -11,6 +11,7 @@ class Source(BaseModel):
     url: str
     feed_url: str
     enabled: bool = True
+    lang: str = "el"
 
 
 class Topic(BaseModel):

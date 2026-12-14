@@ -3,7 +3,7 @@ export type Kind = "fact" | "estimate" | "commentary";
 export type Importance = "low" | "medium" | "high";
 
 export interface Source { id: string; name: string; url: string; feed_url: string; enabled: boolean }
-export interface Topic { id: string; name: string; description: string; keywords: string[] }
+export interface Topic { id: string; name: string; description: string; keywords: string[]; match_all?: boolean }
 
 export interface Development { text: string; kind: Kind; article_ids: string[] }
 
@@ -61,3 +61,23 @@ export type BriefingSummary = Pick<Briefing, "id" | "title" | "created_at" | "st
 
 export interface GenerateResult { id: string; stats: BriefingStats; errors: string[] }
 export interface IngestResult { [k: string]: unknown }
+
+export interface EmailPrefs {
+  enabled: boolean;
+  recipients: string[];
+  topic_ids: string[] | null; // null: same as followed topics
+  times: string[]; // "HH:MM", local time
+  hours: number;
+  only_if_high: boolean;
+}
+export interface Preferences { topic_ids: string[]; email: EmailPrefs }
+
+export interface AppConfig {
+  llm_model: string;
+  social_sharing_enabled: boolean;
+  email_configured: boolean;
+  scheduler_enabled: boolean;
+  timezone: string;
+}
+
+export interface DigestResult { sent: boolean; reason?: string; briefing_id?: string; recipients?: number }
