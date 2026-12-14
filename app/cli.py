@@ -109,9 +109,26 @@ def cmd_scheduler(_):
     """Long-running: send email briefings at the times set in preferences."""
     from .digest import Scheduler
 
+    from .embed import E5Embedder
+    from .follow import check_follows, notify_follows
+    from .ingest import run_ingest
+    from .mailer import EmailNotConfigured, smtp_sender
+
     repo, job = _digest_job()
+    emb = E5Embedder(settings.embedding_model)
+
+    def follow_job():
+        run_ingest(load_sources(), repo)
+        found = check_follows(repo, emb, settings)
+        try:
+            send = smtp_sender(settings)
+        except EmailNotConfigured:
+            send = None
+        notify_follows(repo, found, settings, send)
+        return {"stories_updated": len(found)}
+
     print("scheduler running, Ctrl+C to stop")
-    Scheduler(lambda: job, repo, settings).run_forever()
+    Scheduler(lambda: job, repo, settings, follow_job=follow_job).run_forever()
 
 
 def main():

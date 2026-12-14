@@ -2,7 +2,7 @@
 
 import logging
 import threading
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from zoneinfo import ZoneInfo
 
 from .briefing import generate_briefing
@@ -54,12 +54,28 @@ def due_slot(now: datetime, times: list[str], tz: str) -> str | None:
 class Scheduler:
     """Checks every 20s; one send per slot, guarded in the DB so restarts or two processes don't double-send."""
 
-    def __init__(self, make_job, repo, cfg: Settings, interval: float = 20):
+    def __init__(self, make_job, repo, cfg: Settings, interval: float = 20, follow_job=None):
         self.make_job, self.repo, self.cfg, self.interval = make_job, repo, cfg, interval
+        self.follow_job = follow_job  # ingest + match followed stories, every follow_check_minutes
+        self._last_follow: datetime | None = None
         self._stop = threading.Event()
         self._thread: threading.Thread | None = None
 
+    def tick_follows(self, now: datetime | None = None) -> dict | None:
+        now = now or datetime.now(timezone.utc)
+        if not self.follow_job:
+            return None
+        if self._last_follow and now - self._last_follow < timedelta(minutes=self.cfg.follow_check_minutes):
+            return None
+        self._last_follow = now
+        try:
+            return self.follow_job()
+        except Exception:
+            log.exception("follow check failed")
+            return None
+
     def tick(self, now: datetime | None = None) -> dict | None:
+        self.tick_follows(now)
         prefs = self.repo.get_preferences()
         if not prefs.email.enabled:
             return None

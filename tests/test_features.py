@@ -154,3 +154,46 @@ def test_api_email_briefing(client, cfg, monkeypatch):
     assert r.status_code == 200 and sent[0]["To"] == "x@y.gr"
     assert client.post(f"/api/v1/briefings/{b.id}/email", json={}).status_code == 422  # no saved recipients
     assert client.post(f"/api/v1/briefings/{b.id}/email", json={"to": ["bad"]}).status_code == 422
+
+
+# ---- followed stories ----
+
+def test_follow_story_finds_new_developments_and_emails_once(cfg):
+    from datetime import timedelta
+
+    from app.follow import check_follows, follow_event, notify_follows
+
+    repo = _repo()
+    emb = FakeEmbedder()
+    b = _briefing(cfg)
+    repo.briefings[b.id] = b
+    f = follow_event(repo, emb, b, 0, 0, now=NOW)
+    assert follow_event(repo, emb, b, 0, 0, now=NOW).id == f.id  # idempotent
+    later = NOW + timedelta(hours=2)
+    repo.upsert_articles([
+        make_article(10, "kathimerini", "Νέα NAVTEX Άγκυρας στο Αιγαίο", WIRE + " νέα δήλωση", minutes=-60),
+        make_article(11, "in", "Ποδόσφαιρο: νίκη της ομάδας", "Αγώνας ποδοσφαίρου χθες βράδυ με γκολ", minutes=-60),
+    ])
+    found = check_follows(repo, emb, cfg, now=later)
+    assert [u.article_id for u in found[f.id]] == ["id10"]
+    assert check_follows(repo, emb, cfg, now=later) == {}  # nothing new the second time
+
+    repo.save_preferences(Preferences.model_validate({"email": {"recipients": ["a@b.gr"]}}))
+    sent = []
+    assert notify_follows(repo, found, cfg, sent.append) is True
+    body = sent[0].get_body(("plain",)).get_content()
+    assert "https://kathimerini.gr/a/10" in body and "https://nima.test/following" in body
+    assert repo.get_follow(f.id).updates[0].notified is True
+    assert notify_follows(repo, found, cfg, None) is False  # SMTP not configured -> in-app only
+
+
+def test_api_follow_unfollow(client, cfg, monkeypatch):
+    b = _briefing(cfg)
+    client.repo.save_briefing(b)
+    monkeypatch.setattr(api, "embedder", lambda: FakeEmbedder())
+    r = client.post("/api/v1/follows", json={"briefing_id": b.id, "section": 0, "event": 0})
+    assert r.status_code == 201 and "centroid" not in r.json() and r.json()["unseen"] == 0
+    assert [x["id"] for x in client.get("/api/v1/follows").json()] == [r.json()["id"]]
+    assert client.post("/api/v1/follows", json={"briefing_id": b.id, "section": 5, "event": 0}).status_code == 404
+    assert client.delete(f"/api/v1/follows/{r.json()['id']}").status_code == 204
+    assert client.get("/api/v1/follows").json() == []

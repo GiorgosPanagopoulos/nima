@@ -29,6 +29,7 @@ class MemRepo:
     def __init__(self, arts=()):
         self.arts = {a.id: a for a in arts}
         self.briefings = {}
+        self.follows = {}
 
     def upsert_articles(self, arts):
         new = [a for a in arts if a.id not in self.arts]
@@ -54,6 +55,22 @@ class MemRepo:
 
     prefs = None
     slots: set = set()
+
+    def get_articles(self, ids):
+        return [self.arts[i].model_copy() for i in ids if i in self.arts]
+
+    def list_follows(self):
+        return [f.model_copy(deep=True) for f in sorted(self.follows.values(), key=lambda f: f.created_at, reverse=True)]
+
+    def get_follow(self, fid):
+        f = self.follows.get(fid)
+        return f.model_copy(deep=True) if f else None
+
+    def save_follow(self, f):
+        self.follows[f.id] = f.model_copy(deep=True)
+
+    def delete_follow(self, fid):
+        return self.follows.pop(fid, None) is not None
 
     def get_preferences(self):
         from app.models import Preferences
@@ -96,4 +113,5 @@ def cfg():
         smtp_host="smtp.test",
         smtp_from="nima@test.gr",
         public_url="https://nima.test",
+        follow_threshold=0.35,
     )

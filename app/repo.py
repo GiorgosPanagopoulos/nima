@@ -2,7 +2,7 @@ from datetime import datetime
 
 from pymongo import DESCENDING, MongoClient, UpdateOne
 
-from .models import Article, Briefing, Preferences
+from .models import Article, Briefing, FollowedStory, Preferences
 
 PREFS_ID = "default"
 
@@ -67,3 +67,19 @@ class MongoRepo:
             self.db.preferences.insert_one({"_id": PREFS_ID, "last_digest_slot": slot})
             return True
         return False
+
+    def get_articles(self, ids: list[str]) -> list[Article]:
+        return [Article.from_doc(d) for d in self.db.articles.find({"_id": {"$in": ids}})]
+
+    def list_follows(self) -> list[FollowedStory]:
+        return [FollowedStory.from_doc(d) for d in self.db.follows.find().sort("created_at", -1)]
+
+    def get_follow(self, follow_id: str) -> FollowedStory | None:
+        d = self.db.follows.find_one({"_id": follow_id})
+        return FollowedStory.from_doc(d) if d else None
+
+    def save_follow(self, f: FollowedStory) -> None:
+        self.db.follows.replace_one({"_id": f.id}, f.to_doc(), upsert=True)
+
+    def delete_follow(self, follow_id: str) -> bool:
+        return self.db.follows.delete_one({"_id": follow_id}).deleted_count > 0

@@ -23,7 +23,7 @@ async def lifespan(_app: FastAPI):
     if settings.scheduler_enabled:
         from .digest import Scheduler
 
-        sched = Scheduler(lambda: _digest_job, repo(), settings)
+        sched = Scheduler(lambda: _digest_job, repo(), settings, follow_job=_follow_job)
         sched.start()
     yield
     if sched:
@@ -142,9 +142,73 @@ def sources():
     return load_sources()
 
 
+def _maybe_sender():
+    try:
+        return smtp_sender(settings)
+    except EmailNotConfigured:
+        return None
+
+
+def _check_follows() -> dict:
+    from .follow import check_follows, notify_follows
+
+    found = check_follows(repo(), embedder(), settings)
+    emailed = notify_follows(repo(), found, settings, _maybe_sender()) if found else False
+    return {"stories_updated": len(found), "new_articles": sum(map(len, found.values())), "emailed": emailed}
+
+
+def _follow_job():
+    run_ingest(load_sources(), repo())
+    return _check_follows()
+
+
 @app.post("/api/v1/ingest")
 def ingest():
-    return run_ingest(load_sources(), repo())
+    report = run_ingest(load_sources(), repo())
+    return {"sources": report, "follows": _check_follows()}
+
+
+class FollowRequest(BaseModel):
+    briefing_id: str
+    section: int
+    event: int
+
+
+@app.get("/api/v1/follows")
+def list_follows():
+    return [f.public() for f in repo().list_follows()]
+
+
+@app.post("/api/v1/follows", status_code=201)
+def follow(req: FollowRequest):
+    from .follow import FollowError, follow_event
+
+    try:
+        return follow_event(repo(), embedder(), _get(req.briefing_id), req.section, req.event).public()
+    except FollowError as exc:
+        raise HTTPException(404, str(exc))
+
+
+@app.delete("/api/v1/follows/{follow_id}", status_code=204)
+def unfollow(follow_id: str):
+    if not repo().delete_follow(follow_id):
+        raise HTTPException(404, "not followed")
+
+
+@app.post("/api/v1/follows/{follow_id}/seen")
+def mark_seen(follow_id: str):
+    f = repo().get_follow(follow_id)
+    if not f:
+        raise HTTPException(404, "not followed")
+    for u in f.updates:
+        u.seen = True
+    repo().save_follow(f)
+    return f.public()
+
+
+@app.post("/api/v1/follows/check")
+def check_follows_now():
+    return _follow_job()
 
 
 @app.post("/api/v1/briefings/generate", status_code=201)

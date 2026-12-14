@@ -148,6 +148,7 @@ class EmailPrefs(BaseModel):
     times: list[Annotated[str, Field(pattern=HHMM)]] = Field(default_factory=lambda: ["08:00"], max_length=12)
     hours: int = Field(24, ge=1, le=168)
     only_if_high: bool = False
+    follow_alerts: bool = True  # email when a followed story has new articles
 
     @field_validator("recipients")
     @classmethod
@@ -164,3 +165,41 @@ class EmailPrefs(BaseModel):
 class Preferences(BaseModel):
     topic_ids: list[str] = Field(default_factory=lambda: ["general", "greece", "greek-politics", "economy", "defence"])
     email: EmailPrefs = Field(default_factory=EmailPrefs)
+
+
+# ---- Followed stories ----
+
+class StoryUpdate(BaseModel):
+    article_id: str
+    source_name: str
+    title: str
+    url: str
+    published_at: datetime
+    image_url: str | None = None
+    similarity: float
+    found_at: datetime
+    seen: bool = False
+    notified: bool = False
+
+
+class FollowedStory(_Doc):
+    event_key: str  # sorted source article ids of the followed event
+    title: str
+    summary: str
+    topic_id: str | None = None
+    briefing_id: str
+    image_url: str | None = None
+    centroid: list[float]
+    article_ids: list[str]  # already known: original sources and found updates
+    created_at: datetime
+    last_checked_at: datetime
+    updates: list[StoryUpdate] = []
+
+    def public(self) -> dict:
+        d = self.model_dump(exclude={"centroid", "article_ids"})
+        d["unseen"] = sum(1 for u in self.updates if not u.seen)
+        return d
+
+
+def event_key(article_ids) -> str:
+    return ",".join(sorted(article_ids))

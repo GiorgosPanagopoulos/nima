@@ -47,6 +47,9 @@ class Settings(BaseSettings):
     public_url: str = ""
     # Run the email scheduler inside the API process (single worker only)
     scheduler_enabled: bool = False
+    # Followed stories: similarity of a new article to the story centroid, and how often to check
+    follow_threshold: float = 0.86
+    follow_check_minutes: int = 30
 
     @property
     def email_configured(self) -> bool:
