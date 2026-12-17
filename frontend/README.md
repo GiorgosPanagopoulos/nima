@@ -6,10 +6,12 @@ React 19 · TypeScript · Vite 8 · Tailwind v4. Βασισμένο στο desig
 
 ```bash
 npm install
-npm run dev            # http://localhost:5173, proxy /api -> http://localhost:8000
+npm run dev            # http://localhost:5173, proxy /api -> http://127.0.0.1:8000
 NIMA_API=http://host:8000 npm run dev   # άλλο backend
 npm run build          # dist/
 ```
+
+Το default target είναι `127.0.0.1` και όχι `localhost`: σε macOS το Node λύνει το `localhost` σε `::1` (IPv6), ενώ το uvicorn ακούει μόνο σε IPv4, οπότε το proxy επέστρεφε Bad Gateway.
 
 Production: σέρβιρε το `dist/` και κάνε reverse proxy το `/api` στο FastAPI (ίδιο origin, χωρίς CORS).
 Αλλιώς όρισε `VITE_API_BASE` στο build και πρόσθεσε το origin στο `CORS_ORIGINS` του backend.
