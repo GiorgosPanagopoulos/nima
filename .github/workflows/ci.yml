@@ -13,8 +13,8 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
-      # sentence-transformers / LLM SDKs are not needed by the tests
-      - run: pip install fastapi pydantic pydantic-settings pymongo feedparser numpy pyyaml pytest httpx pywebpush pyotp segno
+      # sentence-transformers is not needed by the tests; LLM SDKs are (provider tests)
+      - run: pip install fastapi pydantic pydantic-settings pymongo feedparser numpy pyyaml pytest httpx pywebpush "anthropic>=0.77" openai pyotp segno
       - run: pytest -q
 
   frontend:
