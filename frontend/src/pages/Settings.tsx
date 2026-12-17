@@ -1,7 +1,6 @@
 import { Navigate, NavLink, useParams } from "react-router";
-import { api } from "../api/client";
 import { Icon } from "../lib/icons";
-import { useAsync } from "../lib/useAsync";
+import { useConfig } from "../lib/config";
 import Notifications from "./Notifications";
 import Page, { EmbeddedContext, Title } from "./Page";
 import Sources from "./Sources";
@@ -14,7 +13,7 @@ export const SETTINGS_TABS = [
 ] as const;
 
 function SystemStatus() {
-  const cfg = useAsync(() => api.config(), []);
+  const cfg = useConfig();
   if (cfg.error) {
     return (
       <div role="alert" className="flex items-center gap-2 rounded-lg border border-high/40 bg-high-bg px-4 py-3 text-sm text-high">

@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { api } from "../api/client";
 import type { Preferences, PushPrefs } from "../api/types";
 import { disablePush, enablePush, isIos, isStandalone, pushState, type PushState } from "../lib/push";
+import { DEV } from "../lib/config";
 import { Toggle } from "./Status";
 
 const HINT: Record<PushState, string> = {
@@ -23,6 +24,8 @@ export default function PushCard({ prefs, configured, update }: {
   useEffect(() => { pushState().then(setState).catch(() => setState("unsupported")); }, []);
   const set = (patch: Partial<PushPrefs>) => update((p) => ({ ...p, push: { ...p.push, ...patch } }));
   const iosNeedsInstall = isIos() && !isStandalone();
+  // Per-event toggles only mean something once push works on this device.
+  const active = configured && state === "on";
 
   const toggle = async (on: boolean) => {
     setBusy(true);
@@ -54,7 +57,8 @@ export default function PushCard({ prefs, configured, update }: {
 
       {!configured && (
         <div className="rounded-lg border border-warn-line bg-warn-bg px-4 py-3 text-sm text-warn">
-          Δεν έχουν ρυθμιστεί κλειδιά VAPID. Τρέξε <code>python -m app.cli vapid-keys</code> και βάλε τα στο <code>.env</code>.
+          Οι ειδοποιήσεις δεν έχουν ενεργοποιηθεί στον server.
+          {DEV && <> Τρέξε <code>python -m app.cli vapid-keys</code> και βάλε τα κλειδιά στο <code>.env</code>.</>}
         </div>
       )}
       {configured && iosNeedsInstall && (
@@ -63,12 +67,12 @@ export default function PushCard({ prefs, configured, update }: {
         </div>
       )}
 
-      <div className="flex flex-col gap-3 border-t border-line pt-4">
+      <div className={`flex flex-col gap-3 border-t border-line pt-4 ${active ? "" : "opacity-60"}`}>
         <Line title="Νέες εξελίξεις σε ειδήσεις που παρακολουθώ">
-          <Toggle checked={prefs.push.follow_alerts} onChange={(v) => set({ follow_alerts: v })} label="Push για παρακολουθούμενες ειδήσεις" />
+          <Toggle checked={active && prefs.push.follow_alerts} onChange={(v) => set({ follow_alerts: v })} label="Push για παρακολουθούμενες ειδήσεις" disabled={!active} />
         </Line>
         <Line title="Όταν είναι έτοιμο το προγραμματισμένο briefing">
-          <Toggle checked={prefs.push.briefings} onChange={(v) => set({ briefings: v })} label="Push για προγραμματισμένα briefings" />
+          <Toggle checked={active && prefs.push.briefings} onChange={(v) => set({ briefings: v })} label="Push για προγραμματισμένα briefings" disabled={!active} />
         </Line>
       </div>
 
