@@ -51,11 +51,12 @@ def _share(ev: BriefingEvent, key: str) -> str:
     return "".join(out)
 
 
-def render_html(b: Briefing, tz: str = "Europe/Athens") -> str:
+def render_html(b: Briefing, tz: str = "Europe/Athens", *, for_email: bool = False, app_url: str | None = None) -> str:
+    """for_email: no script and no share boxes (mail clients strip JS); app_url adds an "open in Nima" link."""
     parts = [
         f"<!DOCTYPE html><html lang='el'><head><meta charset='utf-8'><title>{escape(b.title)}</title>"
-        f"{ai_meta_html(b.llm_model, b.title, b.created_at.isoformat())}"
-        f"<style>{CSS}</style><script>{JS}</script></head><body>",
+        f"{ai_meta_html(b.llm_model, b.title, b.created_at.isoformat(), json_ld=not for_email)}"
+        f"<style>{CSS}</style>" + ("" if for_email else f"<script>{JS}</script>") + "</head><body>",
         f"<h1>{escape(b.title)}</h1>",
         f"<div class='meta'>Περίοδος {_ts(b.period_from, tz)} - {_ts(b.period_to, tz)} · "
         f"{b.stats.articles_count} άρθρα · {b.stats.events_count} γεγονότα · {b.stats.sources_count} πηγές · "
@@ -108,9 +109,13 @@ def render_html(b: Briefing, tz: str = "Europe/Athens") -> str:
                 f"<div class='sub'>Ανάλυση</div><p>{escape(s.analysis)}</p>"
                 f"<div class='sub'>Εκτίμηση (ΤΝ)</div><p><em>{escape(s.assessment)}</em></p>"
                 f"<div class='sub'>Πηγές</div><ul class='src'>{srcs}</ul>"
-                f"{_share(ev, f'e{si}-{ei}')}</div>"
+                f"{'' if for_email else _share(ev, f'e{si}-{ei}')}</div>"
             )
     if b.errors:
         parts.append("<h2>Σφάλματα</h2><ul>" + "".join(f"<li>{escape(e)}</li>" for e in b.errors) + "</ul>")
+    if app_url:
+        parts.insert(3, f"<p class='meta'><a href='{escape(app_url)}'>Άνοιγμα στο Nima</a></p>")
+    if for_email:
+        parts.append("<p class='meta'>Λαμβάνεις αυτό το email επειδή ενεργοποίησες τα briefings με email στο Nima.</p>")
     parts.append("</body></html>")
     return "".join(parts)

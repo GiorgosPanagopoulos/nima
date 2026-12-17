@@ -29,10 +29,45 @@
   --color-high-bg: #3a1518;
   --color-high: #ff9b9b;
   --color-ok: #2e7d4f;
+  --color-warn-bg: #2a230c;
+  --color-warn-line: #5c4a12;
+  --color-warn: #f2d27a;
 }
 
+/* Light theme: same tokens, re-pointed. Toggled with <html data-theme="light">. */
+[data-theme="light"] {
+  --color-bg: #f4f6fa;
+  --color-nav: #ffffff;
+  --color-card: #ffffff;
+  --color-inset: #f1f4f9;
+  --color-chip: #e9edf4;
+  --color-line: #dde3ec;
+  --color-line-strong: #c5cfdd;
+  --color-ink: #1f2a3d;
+  --color-ink-strong: #0f1b2e;
+  --color-ink-soft: #3f4c63;
+  --color-ink-muted: #66728a;
+  --color-gold: #b08a14;
+  --color-link: #1d5fc9;
+  --color-link-hover: #12489f;
+  --color-fact-bg: #e1f4e7;
+  --color-fact: #1d6b37;
+  --color-estimate-bg: #fff2cf;
+  --color-estimate: #7a5a00;
+  --color-commentary-bg: #eee7fb;
+  --color-commentary: #5a35a0;
+  --color-high-bg: #fde6e6;
+  --color-high: #b42323;
+  --color-warn-bg: #fff6dc;
+  --color-warn-line: #ecd48a;
+  --color-warn: #6e5200;
+}
+[data-theme="light"] .nima-backdrop { opacity: .5; }
+html[data-theme="light"] { color-scheme: light; }
+
 @layer base {
-  html { color-scheme: dark; }
+  html { color-scheme: dark; -webkit-text-size-adjust: 100%; }
+  body { font-size: 16px; line-height: 1.5; }
   body { @apply bg-bg text-ink font-sans antialiased; margin: 0; }
   a { @apply text-link no-underline hover:text-link-hover hover:underline; }
   input[type="checkbox"], input[type="radio"] { width: 18px; height: 18px; margin: 0; accent-color: var(--color-gold); }
@@ -59,3 +94,83 @@
   0% { transform: translateX(-100%); }
   100% { transform: translateX(300%); }
 }
+
+/* ---------- Motion and "tech" surface ---------- */
+@theme {
+  --font-mono: ui-monospace, "SF Mono", "JetBrains Mono", Menlo, Consolas, monospace;
+  --color-cyan: #5ee0ff;
+}
+
+@keyframes nima-rise { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: none; } }
+@keyframes nima-fade { from { opacity: 0; } to { opacity: 1; } }
+@keyframes nima-pulse { 0%, 100% { opacity: 1; transform: scale(1); } 50% { opacity: .35; transform: scale(.8); } }
+@keyframes nima-ping { 0% { transform: scale(1); opacity: .6; } 100% { transform: scale(2.6); opacity: 0; } }
+@keyframes nima-scan { 0% { transform: translateX(-100%); } 100% { transform: translateX(400%); } }
+@keyframes nima-drift { from { background-position: 0 0, 0 0; } to { background-position: 48px 48px, 48px 48px; } }
+@keyframes nima-shimmer { 0% { background-position: -200% 0; } 100% { background-position: 200% 0; } }
+@keyframes nima-pop { 0% { transform: scale(.9); } 60% { transform: scale(1.06); } 100% { transform: scale(1); } }
+
+@utility rise {
+  animation: nima-rise .5s cubic-bezier(.2, .7, .2, 1) both;
+  animation-delay: calc(var(--i, 0) * 60ms);
+}
+@utility fade-in { animation: nima-fade .35s ease-out both; }
+@utility pop { animation: nima-pop .3s ease-out; }
+
+@utility tech-label {
+  @apply font-mono text-[11px] font-medium tracking-[.14em] text-ink-muted uppercase;
+}
+
+/* Card with gold edge glow on hover */
+@utility glow {
+  @apply transition-[transform,border-color,box-shadow] duration-300;
+  &:hover {
+    border-color: rgb(201 162 39 / .45);
+    box-shadow: 0 0 0 1px rgb(201 162 39 / .15), 0 12px 40px -12px rgb(201 162 39 / .25);
+    transform: translateY(-2px);
+  }
+}
+
+@utility skeleton {
+  background: linear-gradient(90deg, #121a2b 25%, #1b2438 50%, #121a2b 75%);
+  background-size: 200% 100%;
+  animation: nima-shimmer 1.4s linear infinite;
+}
+
+/* Animated grid backdrop behind the app */
+.nima-backdrop {
+  position: fixed; inset: 0; z-index: -1; pointer-events: none;
+  background-image:
+    linear-gradient(rgb(127 178 255 / .045) 1px, transparent 1px),
+    linear-gradient(90deg, rgb(127 178 255 / .045) 1px, transparent 1px);
+  background-size: 48px 48px;
+  animation: nima-drift 8s linear infinite;
+  mask-image: radial-gradient(ellipse 80% 60% at 60% 0%, #000 30%, transparent 75%);
+}
+.nima-backdrop::after {
+  content: ""; position: absolute; inset: 0;
+  background:
+    radial-gradient(600px 300px at 75% -5%, rgb(201 162 39 / .14), transparent 70%),
+    radial-gradient(500px 260px at 10% 10%, rgb(94 224 255 / .07), transparent 70%);
+}
+
+.live-dot { position: relative; display: inline-block; width: 8px; height: 8px; border-radius: 99px; background: var(--color-fact); }
+.live-dot::after { content: ""; position: absolute; inset: 0; border-radius: inherit; background: inherit; animation: nima-ping 1.8s ease-out infinite; }
+
+/* Smooth expand/collapse without measuring heights */
+.nima-collapse { display: grid; grid-template-rows: 0fr; transition: grid-template-rows .4s cubic-bezier(.2, .7, .2, 1); }
+.nima-collapse[data-open="true"] { grid-template-rows: 1fr; }
+.nima-collapse > * { overflow: hidden; min-height: 0; }
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: .01ms !important; animation-iteration-count: 1 !important;
+    animation-delay: 0ms !important; transition-duration: .01ms !important;
+  }
+}
+
+@keyframes nima-grow { from { transform: scaleX(0); } to { transform: scaleX(1); } }
+.bar-grow { transform-origin: left; animation: nima-grow .8s cubic-bezier(.2, .7, .2, 1) both; animation-delay: calc(var(--i, 0) * 70ms + 200ms); }
+.glass { background: color-mix(in oklab, var(--color-card) 70%, transparent); backdrop-filter: blur(14px) saturate(1.2); }
+html { scroll-behavior: smooth; }
+@media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } }

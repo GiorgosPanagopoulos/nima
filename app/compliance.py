@@ -1,5 +1,8 @@
 """Transparency helpers for AI Act Art. 50 and GDPR notices. See docs/compliance.md."""
 
+import base64
+import hashlib
+import hmac
 import json
 from html import escape
 from urllib.parse import urlencode
@@ -27,8 +30,8 @@ def label_post(text: str) -> str:
     return text if text.endswith(SOCIAL_LABEL) else f"{text} {SOCIAL_LABEL}"
 
 
-def ai_meta_html(model: str, title: str, created_at: str) -> str:
-    """Machine-readable marking for HTML output: meta tags + schema.org JSON-LD."""
+def ai_meta_html(model: str, title: str, created_at: str, json_ld: bool = True) -> str:
+    """Machine-readable marking for HTML output: meta tags + schema.org JSON-LD (off for email, no scripts there)."""
     ld = {
         "@context": "https://schema.org",
         "@type": "Report",
@@ -40,33 +43,66 @@ def ai_meta_html(model: str, title: str, created_at: str) -> str:
     }
     # </ in JSON would close the script tag
     data = json.dumps(ld, ensure_ascii=False).replace("</", "<\\/")
-    return (
+    meta = (
         '<meta name="ai-generated" content="true">'
         f'<meta name="generator" content="Nima ({escape(model)})">'
         f'<meta name="digital-source-type" content="{IPTC_AI_SOURCE}">'
-        f'<script type="application/ld+json">{data}</script>'
     )
+    return meta + (f'<script type="application/ld+json">{data}</script>' if json_ld else "")
 
 
 # ---- Email (GDPR Art. 13, 21; ePrivacy Art. 13; RFC 8058) ----
 
 PRIVACY_FOOTER = (
-    "Λαμβάνετε αυτό το email επειδή εγγραφήκατε στα briefings του Nima. "
-    "Χρησιμοποιούμε μόνο τη διεύθυνσή σας και τις θεματικές που επιλέξατε, αποκλειστικά για την αποστολή των briefings. "
-    "Διαγραφή με ένα κλικ: {unsubscribe_url} · Πολιτική απορρήτου: {privacy_url}"
+    "Λαμβάνετε αυτό το email επειδή η διεύθυνσή σας προστέθηκε στους παραλήπτες των briefings του Nima. "
+    "Χρησιμοποιούμε μόνο τη διεύθυνσή σας, αποκλειστικά για την αποστολή τους. "
+    "Το περιεχόμενο δημιουργείται από σύστημα τεχνητής νοημοσύνης."
 )
+
+
+def _b64(b: bytes) -> str:
+    return base64.urlsafe_b64encode(b).decode().rstrip("=")
+
+
+def make_unsub_token(email: str, secret: str) -> str:
+    """Stateless per-recipient token: base64(email).hmac. No storage needed."""
+    e = email.strip().lower().encode()
+    sig = hmac.new(secret.encode(), e, hashlib.sha256).digest()[:16]
+    return f"{_b64(e)}.{_b64(sig)}"
+
+
+def read_unsub_token(token: str, secret: str) -> str | None:
+    try:
+        e64, _ = token.split(".", 1)
+        email = base64.urlsafe_b64decode(e64 + "=" * (-len(e64) % 4)).decode()
+    except (ValueError, UnicodeDecodeError):
+        return None
+    return email if hmac.compare_digest(make_unsub_token(email, secret), token) else None
 
 
 def unsubscribe_url(base_url: str, token: str) -> str:
     return f"{base_url.rstrip('/')}/api/v1/unsubscribe?" + urlencode({"token": token})
 
 
-def email_compliance(base_url: str, token: str, privacy_url: str) -> tuple[dict[str, str], str]:
-    """Headers and plain-text footer every outgoing briefing email must carry."""
+def email_compliance(base_url: str, token: str, privacy_url: str) -> tuple[dict[str, str], str, str]:
+    """Headers, plain-text footer and HTML footer for one recipient."""
     url = unsubscribe_url(base_url, token)
     headers = {
         "List-Unsubscribe": f"<{url}>",
         "List-Unsubscribe-Post": "List-Unsubscribe=One-Click",
         AI_HEADER: "true",
     }
-    return headers, PRIVACY_FOOTER.format(unsubscribe_url=url, privacy_url=privacy_url)
+    text = f"{PRIVACY_FOOTER}\nΔιαγραφή: {url}\nΑπόρρητο και διαφάνεια ΤΝ: {privacy_url}"
+    html = (
+        "<hr style='border:none;border-top:1px solid #dde2ea;margin-top:2rem'>"
+        f"<p style='font-size:12px;color:#5b6475'>{escape(PRIVACY_FOOTER)} "
+        f"<a href='{escape(url)}'>Διαγραφή</a> · <a href='{escape(privacy_url)}'>Απόρρητο και διαφάνεια ΤΝ</a></p>"
+    )
+    return headers, text, html
+
+
+def no_link_footer() -> tuple[dict[str, str], str, str]:
+    """Footer when the app has no public URL: unsubscribe by reply."""
+    text = f"{PRIVACY_FOOTER} Για διαγραφή απαντήστε σε αυτό το email."
+    html = f"<hr style='border:none;border-top:1px solid #dde2ea;margin-top:2rem'><p style='font-size:12px;color:#5b6475'>{escape(text)}</p>"
+    return {AI_HEADER: "true"}, text, html

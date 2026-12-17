@@ -38,6 +38,34 @@ class Settings(BaseSettings):
 
     # Off for local/offline deployments
     social_sharing_enabled: bool = True
+    # Fetch og:image from the article page when the feed has no photo (needs internet)
+    og_image_fallback: bool = True
+
+    # Email briefings (SMTP). Empty host = email disabled.
+    smtp_host: str = ""
+    smtp_port: int = 587
+    smtp_user: str = ""
+    smtp_password: str = ""
+    smtp_from: str = ""
+    smtp_security: Literal["starttls", "ssl", "none"] = "starttls"
+    # Public URL of the web app, used for "open in Nima" links in emails
+    public_url: str = ""
+    # HMAC key for one-click unsubscribe links; set it in production
+    unsubscribe_secret: str = ""
+    # Run the email scheduler inside the API process (single worker only)
+    scheduler_enabled: bool = False
+    # Followed stories: similarity of a new article to the story centroid, and how often to check
+    follow_threshold: float = 0.86
+    follow_check_minutes: int = 30
+
+    @property
+    def unsub_secret(self) -> str:
+        # Fallback keeps links stable across restarts without extra config
+        return self.unsubscribe_secret or f"nima:{self.smtp_user}:{self.smtp_password}:{self.mongo_uri}"
+
+    @property
+    def email_configured(self) -> bool:
+        return bool(self.smtp_host and (self.smtp_from or self.smtp_user))
 
     timezone: str = "Europe/Athens"
     cors_origins: list[str] = ["http://localhost:5173"]

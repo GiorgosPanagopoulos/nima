@@ -1,6 +1,6 @@
 # Nima frontend
 
-React 19 · TypeScript · Vite 8 · Tailwind v4. Βασισμένο στο design «Nima UI» (Briefing, Νέο briefing).
+React 19 · TypeScript · Vite 8 · Tailwind v4. Βασισμένο στο design «Nima UI». Εγκαθίσταται ως PWA σε κινητό και desktop, με σκούρο και φωτεινό θέμα.
 
 ## Εκκίνηση
 
@@ -22,8 +22,10 @@ Production: σέρβιρε το `dist/` και κάνε reverse proxy το `/api
 | `/briefings` | `GET /briefings` |
 | `/briefings/:id` | `GET /briefings/{id}`, `POST .../share`, `GET .../html` (εκτύπωση) |
 | `/new` | `GET /topics`, `POST /briefings/generate` |
+| `/following` | `GET/POST/DELETE /follows`, `POST /follows/{id}/seen`, `POST /follows/check` |
+| `/topics` | `GET /topics`, `GET/PUT /preferences` |
+| `/notifications` | `GET/PUT /preferences`, `GET /config`, `POST /digest/run` |
 | `/sources` | `GET /sources`, `POST /ingest` |
-| `/topics` | `GET /topics` |
 
 ## Κανόνες
 
@@ -31,8 +33,13 @@ Production: σέρβιρε το `dist/` και κάνε reverse proxy το `/api
 - Φωτογραφίες: hotlink με `referrerpolicy=no-referrer` και «Φωτ.: <μέσο>». Αν αποτύχει η φόρτωση, η φωτογραφία κρύβεται.
 - Καμία εξωτερική γραμματοσειρά ή CDN, ώστε να τρέχει on-prem/offline. Inter χρησιμοποιείται μόνο αν είναι εγκατεστημένη.
 
-## Εκτός design (λόγω API)
+## Mobile / PWA
 
-- Dashboard, Άρθρα, Προγραμματισμός, Ρυθμίσεις: δεν υπάρχουν endpoints, δεν μπήκαν στο μενού.
-- Νέο briefing: φίλτρο πηγών, εύρος «Από-έως», διακόπτης posts και εκτίμηση κόστους δεν υποστηρίζονται από το `POST /generate`. Η πρόοδος δείχνει χρόνο, όχι βήματα, γιατί η κλήση είναι σύγχρονη.
-- «Δημοσίευση» και «+N αναδημοσιεύσεις» ανά πηγή: δεν υπάρχουν στο μοντέλο.
+- `public/manifest.webmanifest`, εικονίδια στο `public/icons/`, service worker στο `public/sw.js` (μόνο στο production build).
+- Offline: app shell και τα τελευταία briefings που άνοιξες (network first, cache fallback). Οι φωτογραφίες των μέσων δεν αποθηκεύονται.
+- Στο κινητό: κάτω μπάρα πλοήγησης, κουμπιά τουλάχιστον 44px, safe areas για iPhone.
+- Εγκατάσταση: «Προσθήκη στην αρχική οθόνη» (iOS Safari) ή «Install app» (Chrome/Android). Χρειάζεται HTTPS εκτός από `localhost`.
+
+## Κίνηση
+
+Animations μόνο με CSS (καμία βιβλιοθήκη). Όλα σβήνουν με `prefers-reduced-motion`.

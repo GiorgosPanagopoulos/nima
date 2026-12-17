@@ -1,5 +1,6 @@
 import logging
 import uuid
+from collections.abc import Callable
 from dataclasses import dataclass
 from datetime import datetime, timedelta, timezone
 from zoneinfo import ZoneInfo
@@ -52,7 +53,26 @@ def _meta(arts: list[Article], cfg: Settings) -> _Cluster:
     return _Cluster(arts, groups, independent_count(arts, groups), max(a.published_at for a in arts))
 
 
-def _build_event(llm: LLMProvider, c: _Cluster, cfg: Settings, share: bool) -> BriefingEvent:
+ImageFetcher = Callable[[str], str | None]
+
+
+def _pick_image(refs: list[SourceRef], fetch: ImageFetcher | None, tries: int = 2) -> SourceRef | None:
+    """Photo from the earliest source that has one; fall back to og:image of the first sources."""
+    by_time = sorted(refs, key=lambda r: r.published_at)
+    with_img = [r for r in by_time if r.image_url]
+    if with_img:
+        return with_img[0]
+    if fetch:
+        for r in by_time[:tries]:
+            if img := fetch(r.url):
+                r.image_url = img
+                return r
+    return None
+
+
+def _build_event(
+    llm: LLMProvider, c: _Cluster, cfg: Settings, share: bool, fetch_image: ImageFetcher | None = None
+) -> BriefingEvent:
     idx = pick_representatives(c.articles, c.groups, cfg.max_articles_per_event)
     arts = [c.articles[i] for i in idx]
     synth = synthesize_event(llm, arts, [c.groups[i] for i in idx], cfg.timezone)
@@ -68,12 +88,11 @@ def _build_event(llm: LLMProvider, c: _Cluster, cfg: Settings, share: bool) -> B
         for a in arts
         if a.id in synth.source_article_ids
     ]
-    with_img = [r for r in refs if r.image_url]
     ev = BriefingEvent(
         synthesis=synth,
         sources=refs,
         independent_sources=c.independent,
-        image=min(with_img, key=lambda r: r.published_at) if with_img else None,
+        image=_pick_image(refs, fetch_image),
     )
     if share:
         try:
@@ -94,6 +113,7 @@ def generate_briefing(
     now: datetime | None = None,
     cfg: Settings = settings,
     kind: str = "manual",
+    fetch_image: ImageFetcher | None = None,
 ) -> Briefing:
     now = now or datetime.now(timezone.utc)
     since = now - timedelta(hours=hours)
@@ -101,6 +121,10 @@ def generate_briefing(
         topics = [t for t in topics if t.id in set(topic_ids)]
     if not topics:
         raise ValueError("no topics selected")
+    if fetch_image is None and cfg.og_image_fallback:
+        from .images import fetch_og_image
+
+        fetch_image = fetch_og_image
     arts = repo.articles_since(since)
     if not arts:
         raise ValueError("no articles in the period, run ingest first")
@@ -117,7 +141,10 @@ def generate_briefing(
     sections: list[BriefingSection] = []
 
     for t in topics:
-        cands = [c for c, idx in enumerate(clusters) if any(t.id in art_topics[i] for i in idx)]
+        if t.match_all:
+            cands = list(range(len(clusters)))
+        else:
+            cands = [c for c, idx in enumerate(clusters) if any(t.id in art_topics[i] for i in idx)]
         for c in cands:
             if c not in meta:
                 meta[c] = _meta([arts[i] for i in clusters[c]], cfg)
@@ -129,7 +156,7 @@ def generate_briefing(
         for c in ranked:
             if c not in built:
                 try:
-                    built[c] = _build_event(llm, meta[c], cfg, cfg.social_sharing_enabled)
+                    built[c] = _build_event(llm, meta[c], cfg, cfg.social_sharing_enabled, fetch_image)
                 except SynthesisError as exc:
                     built[c] = None
                     errors.append(f"{t.name}: {arts[clusters[c][0]].title[:80]}: {exc}")
