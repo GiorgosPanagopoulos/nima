@@ -43,6 +43,7 @@ const UI: Record<string, string> = {
   mail: "M3 6h18v12H3zM3 7l9 6 9-6",
   check: "M5 12l5 5 9-10",
   print: "M7 8V4h10v4M5 8h14v8h-3v4H8v-4H5zM8 14h8",
+  settings: "M4 6h9M17 6h3M4 12h3M11 12h9M4 18h11M19 18h1M15 4v4M9 10v4M17 16v4",
   ask: "M4 5h16v11H9l-5 4zM10 9a2 2 0 113 1.7c-.6.4-1 .8-1 1.3M12 14h.01",
   spark: "M12 3v4M12 17v4M3 12h4M17 12h4M6 6l2.5 2.5M15.5 15.5L18 18M6 18l2.5-2.5M15.5 8.5L18 6",
 };

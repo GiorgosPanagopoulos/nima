@@ -1,6 +1,6 @@
 import { useMemo, useState } from "react";
 import { Link, useParams } from "react-router";
-import { api } from "../api/client";
+import { api, ApiError } from "../api/client";
 import type { Briefing } from "../api/types";
 import AiNotice from "../components/AiNotice";
 import EmailButton from "../components/EmailButton";
@@ -13,6 +13,7 @@ import { ErrorBox, Loading } from "../components/Status";
 import { fmtDateTime, hoursBetween } from "../lib/format";
 import { Icon, TopicIcon } from "../lib/icons";
 import { useAsync } from "../lib/useAsync";
+import NotFound from "./NotFound";
 import Page from "./Page";
 
 const ALL = "__all__";
@@ -20,6 +21,7 @@ const ALL = "__all__";
 export default function BriefingDetail() {
   const { id = "" } = useParams();
   const { data, error, loading, reload, setData } = useAsync(() => api.briefing(id), [id]);
+  if (error instanceof ApiError && error.status === 404) return <NotFound message="Αυτό το briefing δεν υπάρχει ή έχει διαγραφεί." />;
 
   return (
     <Page>
