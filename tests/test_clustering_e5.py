@@ -223,3 +223,30 @@ def test_mixed_cluster_is_never_published(cfg):
                           cfg=cfg, topic_ids=["general"])
     assert b.sections == [] and b.stats.events_count == 0
     assert b.errors and "not one event" in b.errors[0]
+
+
+def test_topic_keywords_avoid_stem_collisions():
+    from app.cluster import _kw_pattern
+    from app.config import load_topics
+    from app.text import fold
+
+    kws = {t.id: [_kw_pattern(k) for k in t.keywords] for t in load_topics()}
+    hit = lambda tid, text: any(p.search(fold(text)) for p in kws[tid])  # noqa: E731
+    assert not hit("migration", "Ο Μαδούρο επιστρέφει στο δικαστήριο για να διεκδικήσει ασυλία")
+    assert hit("migration", "Αυξήθηκαν οι αιτήσεις ασύλου") and hit("migration", "Νέο σύστημα για το άσυλο")
+    assert hit("migration", "Ασυλοζητούντες στη Λέσβο")
+    assert not hit("greek-politics", "Η βούληση των πολιτών") and hit("greek-politics", "Ψηφοφορία στη Βουλή")
+    assert not hit("balkans", "Σερβίρεται καφές") and hit("balkans", "Εκλογές στη Σερβία")
+    assert not hit("energy", "Αγωγή κατά του δήμου") and hit("energy", "Ο αγωγός φυσικού αερίου")
+
+
+def test_title_keyword_needs_embedding_support():
+    tvecs, art = _topic_space()
+    topics = TOPICS + [Topic(id="migration", name="Μεταναστευτικό", description="Μετανάστες", keywords=["ασυλ"])]
+    tv = np.vstack([tvecs, tvecs[3]])  # migration scores like any unrelated topic
+    v = art("international")
+    sims = (tv @ v)[1:]
+    assert sims[-1] < sims.mean()  # precondition: embedding does not support migration
+    a = make_article(0, "ert", "Ο Μαδούρο διεκδικεί ασυλία", "Δικαστήριο στη Νέα Υόρκη")
+    hits = assign_topics([a], np.array([v]), topics, tv, threshold=0.82, margin=0.02)[0]
+    assert hits == ["international"]

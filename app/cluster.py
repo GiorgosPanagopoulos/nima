@@ -12,9 +12,11 @@ def topic_text(t: Topic) -> str:
 
 
 def _kw_pattern(kw: str) -> re.Pattern:
-    k = re.escape(fold(kw))
-    # short keywords (ΕΕ, AI) must match a whole word; longer ones act as stems (τουρκ -> τουρκια, τουρκικη)
-    return re.compile(rf"\b{k}\b" if len(kw) <= 3 else rf"\b{k}")
+    # short keywords (ΕΕ, AI) and keywords ending in "!" (Βουλή!) match a whole word;
+    # longer ones act as stems (τουρκ -> τουρκια, τουρκικη)
+    whole = kw.endswith("!") or len(kw) <= 3
+    k = re.escape(fold(kw.rstrip("!")))
+    return re.compile(rf"\b{k}\b" if whole else rf"\b{k}")
 
 
 def _unit(m: np.ndarray) -> np.ndarray:
@@ -34,7 +36,7 @@ def assign_topics(
 
     e5 query-passage cosines are compressed (unrelated ~0.75-0.80, related ~0.82-0.88), so an
     absolute cut alone lets everything through. A match needs one of:
-    - a keyword in the title,
+    - a keyword in the title, unless the embedding scores the topic below the article's average,
     - two distinct keywords in the body, or one keyword plus an embedding score `margin` above the article's mean,
     - embedding: this is the article's best topic, above threshold and `margin` above its mean topic score.
     match_all topics ("Γενικά") take part in nothing here; pass all topics, not only the selected ones,
@@ -54,7 +56,9 @@ def assign_topics(
         hits = []
         for k, j in enumerate(scored):
             t = topics[j]
-            in_title = any(p.search(title) for p in pats[t.id])
+            # a stem can collide with an unrelated word (ασυλ- in ασυλία = immunity): a title keyword
+            # counts only if the embedding does not put the topic below the article's average
+            in_title = rel[k] >= 0 and any(p.search(title) for p in pats[t.id])
             in_body = sum(1 for p in pats[t.id] if p.search(body))
             by_emb = rank[j] == 0 and row[k] >= threshold and rel[k] >= margin
             if in_title or in_body >= 2 or (in_body == 1 and rel[k] >= margin) or by_emb:

@@ -1,5 +1,6 @@
 # Keywords match accent- and case-insensitively. Words longer than 3 letters act as stems
-# (e.g. "Τουρκ" matches Τουρκία, τουρκικός). Words of 3 letters or less must match a whole word.
+# (e.g. "Τουρκ" matches Τουρκία, τουρκικός). Words of 3 letters or less, and words ending in "!", match a whole word.
+# Check a new stem for collisions: "άσυλ" also matched ασυλία (immunity), "Σερβ" matched σερβίρω.
 # match_all: true -> every event is a candidate (used by "Γενικά" = top stories of the period).
 topics:
   - id: general
@@ -13,7 +14,7 @@ topics:
   - id: greek-politics
     name: Ελληνική Πολιτική
     description: Εσωτερική πολιτική σκηνή της Ελλάδας, κυβέρνηση, κόμματα, Βουλή, εκλογές και δημοσκοπήσεις.
-    keywords: [Βουλή, κυβέρνησ, πρωθυπουργ, αντιπολίτευσ, δημοσκόπησ, Μαξίμου]
+    keywords: [Βουλή!, Βουλής!, κυβέρνησ, πρωθυπουργ, αντιπολίτευσ, δημοσκόπησ, Μαξίμου]
   - id: international
     name: Διεθνή
     description: Διεθνής επικαιρότητα και διπλωματία, ΗΠΑ, Κίνα, Ρωσία, Ουκρανία, διεθνείς οργανισμοί, ΝΑΤΟ, ΟΗΕ.
@@ -33,7 +34,7 @@ topics:
   - id: energy
     name: Ενέργεια
     description: Ενεργειακή αγορά, φυσικό αέριο, ηλεκτρισμός, ανανεώσιμες πηγές, αγωγοί και διασυνδέσεις.
-    keywords: [ενεργει, φυσικό αέριο, LNG, ΔΕΗ, ηλεκτρικ, υδρογονάνθρακ, αγωγ, ηλεκτρική διασύνδεση, energy, natural gas, oil price, renewable]
+    keywords: [ενεργει, φυσικό αέριο, LNG, ΔΕΗ, ηλεκτρικ, υδρογονάνθρακ, αγωγό, αγωγών!, ηλεκτρική διασύνδεση, energy, natural gas, oil price, renewable]
   - id: tech-ai
     name: Τεχνολογία και AI
     description: Τεχνολογία, τεχνητή νοημοσύνη, ψηφιακός μετασχηματισμός, κυβερνοασφάλεια.
@@ -45,11 +46,11 @@ topics:
   - id: migration
     name: Μεταναστευτικό
     description: Μεταναστευτικές ροές, άσυλο, πρόσφυγες, φύλαξη συνόρων.
-    keywords: [μεταναστ, πρόσφυγ, άσυλ, Frontex, λιμενικ, migrant, refugee, asylum]
+    keywords: [μεταναστ, πρόσφυγ, άσυλο, ασύλου!, ασύλων!, ασυλοζητ, Frontex, λιμενικ, migrant, refugee, asylum]
   - id: balkans
     name: Βαλκάνια
     description: Εξελίξεις στα Βαλκάνια, Σερβία, Αλβανία, Βόρεια Μακεδονία, Βουλγαρία, Κόσοβο.
-    keywords: [Σερβ, Αλβαν, Βόρεια Μακεδονία, Σκόπι, Βουλγαρ, Κόσοβ, Βαλκάν]
+    keywords: [Σερβία, Σέρβο, Σερβικ, Βελιγράδ, Αλβαν, Βόρεια Μακεδονία, Σκόπι, Βουλγαρ, Κόσοβ, Βαλκάν]
   - id: middle-east
     name: Μέση Ανατολή
     description: Εξελίξεις στη Μέση Ανατολή, Ισραήλ, Γάζα, Ιράν, Λίβανος, Συρία.
@@ -61,7 +62,7 @@ topics:
   - id: east-med-naval
     name: Ναυτική δραστηριότητα στην Ανατολική Μεσόγειο
     description: Ναυτικές κινήσεις, ερευνητικά σκάφη, ΑΟΖ, υφαλοκρηπίδα, θαλάσσιες ζώνες στην Ανατολική Μεσόγειο.
-    keywords: [Ανατολική Μεσόγει, ερευνητικ, Piri Reis, Oruc Reis, ΑΟΖ, υφαλοκρηπίδ, θαλάσσια πάρκα]
+    keywords: [Ανατολική Μεσόγει, ερευνητικό σκάφος, ερευνητικού σκάφους, Piri Reis, Oruc Reis, ΑΟΖ, υφαλοκρηπίδ, θαλάσσια πάρκα]
   - id: sports
     name: Αθλητικά
     description: Ποδόσφαιρο, μπάσκετ, Superleague, Euroleague, Εθνικές ομάδες, Ολυμπιακοί Αγώνες και αθλητικά γεγονότα.
