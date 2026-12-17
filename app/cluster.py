@@ -24,7 +24,15 @@ def _unit(m: np.ndarray) -> np.ndarray:
     return m / np.maximum(np.linalg.norm(m, axis=-1, keepdims=True), 1e-9)
 
 
-def assign_topics(
+# Weight of each kind of evidence that an article belongs to a topic
+W_STRONG = 1.0  # keyword in the title, or a feed about the topic
+W_BODY = 0.75  # two distinct keywords in the body
+# one body keyword backed by the embedding, or the embedding alone with a clear lead;
+# below 0.5 so that weak evidence alone never makes an event's topic
+W_WEAK = 0.4
+
+
+def topic_evidence(
     articles: list[Article],
     vecs: np.ndarray,
     topics: list[Topic],
@@ -33,58 +41,84 @@ def assign_topics(
     margin: float = 0.03,
     gap: float = 0.015,
     source_topics: dict[str, list[str]] | None = None,
-) -> list[list[str]]:
-    """Topics each article really belongs to.
+) -> tuple[list[dict[str, float]], np.ndarray]:
+    """Per article: {topic id: evidence weight}; plus the article x topic similarity matrix.
 
-    e5 query-passage cosines are compressed (unrelated ~0.75-0.80, related ~0.82-0.88), so an
-    absolute cut alone lets everything through. A match needs one of:
-    - a keyword in the title, unless the embedding scores the topic below the article's average,
-    - two distinct keywords in the body, or one keyword plus an embedding score `margin` above the article's mean,
-    - embedding alone: the best topic, above threshold, `margin` above the article's mean topic score and
-      `gap` above its second-best topic (real e5 data: best 0.827 vs 2nd 0.818 at the median, so a bare
-      best-topic pick is mostly noise),
-    - the feed itself is about the topic (Source.topics, e.g. world-news feeds -> international).
-    match_all topics ("Γενικά") take part in nothing here; pass all topics, not only the selected ones,
-    so that ranks are meaningful.
+    e5 query-passage cosines are compressed (real run: best topic 0.827 vs 2nd 0.818 at the median),
+    so the embedding alone is weak evidence. Evidence, strongest first:
+    - a keyword in the title (unless the embedding scores the topic below the article's average,
+      which catches stem collisions like ασυλ- in ασυλία), or a feed about the topic (Source.topics),
+    - two distinct keywords in the body,
+    - one body keyword plus an embedding score `margin` above the article's mean, or the embedding alone:
+      best topic, above threshold, `margin` above the mean and `gap` above the second-best.
+    match_all topics ("Γενικά") get no evidence; pass all topics, not only the selected ones.
     """
+    sims = _unit(vecs) @ _unit(topic_vecs).T
     scored = [j for j, t in enumerate(topics) if not t.match_all]
     if not scored:
-        return [[] for _ in articles]
-    sims = _unit(vecs) @ _unit(topic_vecs[scored]).T
+        return [{} for _ in articles], sims
     pats = {t.id: [_kw_pattern(k) for k in t.keywords] for t in topics}
     out = []
     for i, a in enumerate(articles):
         title, body = fold(a.title), fold(a.body[:1500])
-        row = sims[i]
+        row = sims[i, scored]
         order = np.argsort(-row)
-        rank = {scored[j]: r for r, j in enumerate(order)}
         rel = row - row.mean()
         lead = float(row[order[0]] - row[order[1]]) if len(order) > 1 else 1.0
         fixed = set((source_topics or {}).get(a.source_id, []))
-        hits = []
+        ev: dict[str, float] = {}
         for k, j in enumerate(scored):
             t = topics[j]
-            # a stem can collide with an unrelated word (ασυλ- in ασυλία = immunity): a title keyword
-            # counts only if the embedding does not put the topic below the article's average
             in_title = rel[k] >= 0 and any(p.search(title) for p in pats[t.id])
             in_body = sum(1 for p in pats[t.id] if p.search(body))
-            by_emb = rank[j] == 0 and row[k] >= threshold and rel[k] >= margin and lead >= gap
-            if t.id in fixed or in_title or in_body >= 2 or (in_body == 1 and rel[k] >= margin) or by_emb:
-                hits.append(t.id)
-        out.append(hits)
-    return out
+            by_emb = order[0] == k and row[k] >= threshold and rel[k] >= margin and lead >= gap
+            if t.id in fixed or in_title:
+                ev[t.id] = W_STRONG
+            elif in_body >= 2:
+                ev[t.id] = W_BODY
+            elif (in_body == 1 and rel[k] >= margin) or by_emb:
+                ev[t.id] = W_WEAK
+        out.append(ev)
+    return out, sims
 
 
-def cluster_topics(idx: list[int], art_topics: list[list[str]], min_share: float = 0.5) -> set[str]:
-    """A cluster belongs to a topic only if at least `min_share` of its articles do.
-    One stray article must not pull a whole event into a section."""
+def assign_topics(*args, **kwargs) -> list[list[str]]:
+    """Topic ids per article (any evidence). See topic_evidence."""
+    return [list(e) for e in topic_evidence(*args, **kwargs)[0]]
+
+
+def cluster_topics(
+    idx: list[int],
+    evidence: list,
+    min_share: float = 0.5,
+    *,
+    sims: np.ndarray | None = None,
+    topic_ids: list[str] | None = None,
+    fallback: list[str] | tuple = (),
+    fallback_min: int = 2,
+) -> set[str]:
+    """Topics of an event: evidence summed over its articles must reach `min_share` of the article
+    count (title hit = 1, body = 0.75, weak = 0.5), so one stray article or weak hints don't pull
+    the event into a section.
+
+    An event of at least `fallback_min` articles that ends with no topic goes to the closest of the
+    `fallback` topics (e.g. Ελλάδα vs Διεθνή) by mean embedding over its articles: a choice between two
+    broad topics is reliable even where a pick among twenty is not.
+    """
     if not idx:
         return set()
-    counts: dict[str, int] = {}
+    score: dict[str, float] = {}
     for i in idx:
-        for t in art_topics[i]:
-            counts[t] = counts.get(t, 0) + 1
-    return {t for t, n in counts.items() if n / len(idx) >= min_share}
+        e = evidence[i]
+        for t, w in (e.items() if isinstance(e, dict) else ((t, W_STRONG) for t in e)):
+            score[t] = score.get(t, 0.0) + w
+    out = {t for t, s in score.items() if s / len(idx) >= min_share}
+    if not out and fallback and sims is not None and topic_ids and len(idx) >= fallback_min:
+        cols = [topic_ids.index(t) for t in fallback if t in topic_ids]
+        if cols:
+            mean = sims[idx][:, cols].mean(axis=0)
+            out = {topic_ids[cols[int(np.argmax(mean))]]}
+    return out
 
 
 def effective_event_threshold(vecs: np.ndarray, base: float, k: float = 2.5, cap: float = 0.93) -> float:

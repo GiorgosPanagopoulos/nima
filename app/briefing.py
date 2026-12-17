@@ -8,7 +8,7 @@ from zoneinfo import ZoneInfo
 import numpy as np
 
 from .cluster import (
-    assign_topics,
+    topic_evidence,
     cluster_events,
     cluster_topics,
     effective_event_threshold,
@@ -175,14 +175,19 @@ def generate_briefing(
         from .config import load_sources
 
         source_topics = {s.id: s.topics for s in load_sources() if s.topics}
-    art_topics = assign_topics(
+    art_topics, tsims = topic_evidence(
         arts, vecs, all_topics, tvecs, cfg.topic_threshold, cfg.topic_margin, cfg.topic_gap, source_topics
     )
+    tids = [t.id for t in all_topics]
+
+    def event_topics(idx: list[int]) -> set[str]:
+        return cluster_topics(idx, art_topics, cfg.topic_min_share, sims=tsims, topic_ids=tids, fallback=cfg.topic_fallback)
+
     clusters = cluster_events(
         arts, vecs, effective_event_threshold(vecs, cfg.event_threshold),
         same_source_penalty=cfg.event_same_source_penalty,
     )
-    cl_topics = [cluster_topics(idx, art_topics, cfg.topic_min_share) for idx in clusters]
+    cl_topics = [event_topics(idx) for idx in clusters]
 
     meta: dict[int, _Cluster] = {}
     plan: list[tuple[Topic, list[int]]] = []
@@ -222,7 +227,7 @@ def generate_briefing(
                 continue
             ev, kept = built[c]
             # unrelated articles may have been removed: the topic must still hold for what is left
-            if t.match_all or t.id in cluster_topics(kept, art_topics, cfg.topic_min_share):
+            if t.match_all or t.id in event_topics(kept):
                 events.append(ev)
         events.sort(key=lambda e: (_IMPORTANCE[e.synthesis.importance], e.independent_sources), reverse=True)
         if events:

@@ -34,7 +34,9 @@ class Settings(BaseSettings):
     topic_margin: float = 0.03  # embedding match must beat the article's mean topic score by this much
     topic_gap: float = 0.015  # ...and its second-best topic by this much
     event_same_source_penalty: float = 0.03  # same-outlet pairs need this much more similarity
-    topic_min_share: float = 0.5  # share of an event's articles that must match a topic
+    topic_min_share: float = 0.5  # evidence per article an event needs for a topic (title keyword = 1)
+    # An event (2+ articles) with no topic goes to the closer of these by embedding
+    topic_fallback: list[str] = ["greece", "international"]
     event_threshold: float = 0.88  # mean similarity to every article of the event (raised per batch if needed)
     near_dup_jaccard: float = 0.5
     max_events_per_topic: int = 5

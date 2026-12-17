@@ -297,3 +297,43 @@ def test_same_outlet_template_titles_do_not_merge():
     clusters = cluster_events(arts, vecs, 0.88)
     assert sorted(max(clusters, key=len)) == [3, 4, 5]
     assert sum(1 for c in clusters if len(c) == 1) == 3
+
+
+def test_second_real_run_keyword_cases():
+    from app.cluster import _kw_pattern
+    from app.config import load_topics
+    from app.text import fold
+
+    kws = {t.id: [_kw_pattern(k) for k in t.keywords] for t in load_topics()}
+    hit = lambda tid, text: any(p.search(fold(text)) for p in kws[tid])  # noqa: E731
+    assert not hit("health", "Δίκη Μουρτζούκου: Δεν μπήκε στο ασθενοφόρο μαζί με το βρέφος της")
+    assert hit("health", "Ελλείψεις γιατρών και ασθενείς σε ράντζα στο νοσοκομείο")
+    assert not hit("tech-ai", "Τέλη κυκλοφορίας: πληρωμή ψηφιακά μέσω gov.gr")
+    assert hit("economy", "Τέλη κυκλοφορίας 2027: Αντίστροφη μέτρηση για την πληρωμή")
+    assert hit("economy", "«Γιορτές για Όλους»: Πρεμιέρα με μέση μείωση τιμών")
+    assert hit("culture", "ΥΠΠΟ: Το πρώην στρατόπεδο Ανδρικάκη γίνεται Κέντρο Οπτικοακουστικής Βιομηχανίας")
+    assert hit("international", "Ο Μαδούρο επιστρέφει στο δικαστήριο της Νέας Υόρκης")
+
+
+def test_event_voting_weights():
+    weak = [{"health": 0.4}] * 4
+    assert cluster_topics([0, 1, 2, 3], weak, 0.5) == set()  # weak hints alone are not enough
+    mixed = [{"culture": 1.0, "defence": 0.75}, {"culture": 1.0, "defence": 0.75}, {}, {}]
+    assert cluster_topics([0, 1, 2, 3], mixed, 0.5) == {"culture"}
+    assert cluster_topics([0, 1], [["sports"], []], 0.5) == {"sports"}  # plain lists still work
+
+
+def test_fallback_between_greece_and_international():
+    ids = ["general", "greece", "international", "health"]
+    sims = np.array([
+        [0.80, 0.83, 0.81, 0.82],  # café explosion in Athens: closer to greece
+        [0.80, 0.84, 0.82, 0.83],
+        [0.80, 0.80, 0.83, 0.79],  # trial in New York: closer to international
+        [0.80, 0.81, 0.84, 0.80],
+        [0.80, 0.85, 0.80, 0.80],
+    ])
+    ev = [{"health": 0.4}, {}, {}, {}, {}]
+    kw = dict(sims=sims, topic_ids=ids, fallback=["greece", "international"])
+    assert cluster_topics([0, 1], ev, 0.5, **kw) == {"greece"}
+    assert cluster_topics([2, 3], ev, 0.5, **kw) == {"international"}
+    assert cluster_topics([4], ev, 0.5, **kw) == set()  # single articles stay only in Γενικά
