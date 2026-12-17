@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { Link, useParams } from "react-router";
 import { api, ApiError } from "../api/client";
 import type { Briefing } from "../api/types";
@@ -12,6 +12,7 @@ import StatTile from "../components/StatTile";
 import { ErrorBox, Loading } from "../components/Status";
 import { fmtDateTime, hoursBetween } from "../lib/format";
 import { Icon, TopicIcon } from "../lib/icons";
+import { eventAnchor as anchor, rankedEvents } from "../lib/rank";
 import { useAsync } from "../lib/useAsync";
 import NotFound from "./NotFound";
 import Page from "./Page";
@@ -39,11 +40,12 @@ function BriefingView({ b, onChange }: { b: Briefing; onChange: (b: Briefing) =>
     [b],
   );
   const shown = tab === ALL ? b.sections : b.sections.filter((s) => s.topic_id === tab);
-  const rank = { high: 2, medium: 1, low: 0 } as const;
-  const top = b.sections
-    .flatMap((s, si) => s.events.map((e, ei) => ({ e, si, ei, s })))
-    .sort((x, y) => rank[y.e.synthesis.importance] - rank[x.e.synthesis.importance] || y.e.independent_sources - x.e.independent_sources)[0];
-  const anchor = (si: number, ei: number) => `ev-${si}-${ei}`;
+  const top = rankedEvents(b)[0];
+  // Links from the briefings list point at a story (#ev-1-0)
+  useEffect(() => {
+    const id = decodeURIComponent(location.hash.slice(1));
+    if (id) requestAnimationFrame(() => document.getElementById(id)?.scrollIntoView({ block: "start" }));
+  }, [b.id]);
   const openTop = () => {
     if (!top) return;
     setTab(ALL);
@@ -69,7 +71,7 @@ function BriefingView({ b, onChange }: { b: Briefing; onChange: (b: Briefing) =>
             {b.type === "scheduled" ? "Προγραμματισμένο" : "Χειροκίνητο"} · {fmtDateTime(b.created_at)} ·
             {" "}{hoursBetween(b.period_from, b.period_to)}h · {b.llm_model}
           </div>
-          <h1 className="m-0 mt-2 bg-gradient-to-r from-ink-strong via-ink-strong to-gold bg-clip-text text-[32px] font-bold text-transparent">{b.title}</h1>
+          <h1 className="m-0 mt-2 bg-gradient-to-r from-ink-strong via-ink-strong to-accent bg-clip-text text-[32px] font-bold text-transparent">{b.title}</h1>
         </div>
         <div className="flex flex-wrap gap-2">
           <a href={api.htmlUrl(b.id)} target="_blank" rel="noopener" className="btn-secondary hover:no-underline" title="Έκδοση για εκτύπωση">
@@ -112,12 +114,12 @@ function BriefingView({ b, onChange }: { b: Briefing; onChange: (b: Briefing) =>
         return (
           <section key={s.topic_id} className="flex flex-col gap-4" aria-labelledby={`sec-${s.topic_id}`}>
             <h2 id={`sec-${s.topic_id}`} className="m-0 mt-2 flex items-center gap-3 text-xl font-semibold text-ink-strong">
-              <span className="flex size-9 items-center justify-center rounded-lg border border-gold/40 bg-gold/10 text-gold">
+              <span className="flex size-9 items-center justify-center rounded-lg border border-accent/40 bg-accent/10 text-accent">
                 <TopicIcon id={s.topic_id} className="size-5" />
               </span>
               {s.topic_name}
               <span className="font-mono text-sm font-normal text-ink-muted">{String(s.events.length).padStart(2, "0")}</span>
-              <span className="h-px flex-1 bg-gradient-to-r from-gold/60 to-transparent" />
+              <span className="h-px flex-1 bg-gradient-to-r from-accent/60 to-transparent" />
             </h2>
             <Mosaic events={s.events} anchor={(ei) => anchor(si, ei)} />
             {s.events.map((e, ei) => (
@@ -156,7 +158,7 @@ function TabBtn({ active, onClick, children }: { active: boolean; onClick: () =>
       aria-selected={active}
       onClick={onClick}
       className={`h-9 rounded-full px-3.5 text-sm transition-all duration-300 ${
-        active ? "bg-gold text-bg shadow-[0_0_20px_-4px_rgb(201_162_39/.6)]" : "border border-line-strong bg-card text-ink hover:-translate-y-0.5 hover:border-gold/50"
+        active ? "bg-accent text-bg shadow-[0_0_20px_-4px_color-mix(in_oklab,var(--color-accent)_60%,transparent)]" : "border border-line-strong bg-card text-ink hover:-translate-y-0.5 hover:border-accent/50"
       }`}
     >
       {children}

@@ -94,6 +94,9 @@ async function shoot(name, { path, theme = "dark", mobile = false, scrollTo, off
 
 const B = `/briefings/${mock.briefing.id}`;
 try {
+  await shoot("home.png", { path: "/briefings" });
+  await shoot("light-home.png", { path: "/briefings", theme: "light" });
+  await shoot("mobile-home.png", { path: "/briefings", mobile: true });
   await shoot("briefing.png", { path: B });
   await shoot("event.png", { path: B, scrollTo: "sec-greek-turkish", offset: -24 });
   await shoot("mosaic.png", { path: B, scrollTo: "sec-general", offset: -24 });

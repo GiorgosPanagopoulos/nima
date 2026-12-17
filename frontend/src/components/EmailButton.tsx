@@ -63,7 +63,7 @@ export default function EmailButton({ briefingId }: { briefingId: string }) {
               value={to}
               onChange={(e) => setTo(e.target.value)}
               placeholder="name@example.com, ..."
-              className="h-10 rounded-lg border border-line-strong bg-bg px-3 text-sm text-ink focus:border-gold"
+              className="h-10 rounded-lg border border-line-strong bg-bg px-3 text-sm text-ink focus:border-accent"
             />
           )}
           <button className="btn-primary h-10" disabled={state === "sending" || (!user && !to.trim())}>

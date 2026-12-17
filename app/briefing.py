@@ -148,6 +148,7 @@ def generate_briefing(
     kind: str = "manual",
     fetch_image: ImageFetcher | None = None,
     progress: Progress | None = None,
+    user_id: str | None = None,
     source_topics: dict[str, list[str]] | None = None,
     langs: dict[str, str] | None = None,
 ) -> Briefing:
@@ -259,6 +260,7 @@ def generate_briefing(
             sources_count=len({r.source_name for r in used.values()}),
         ),
         errors=errors,
+        user_id=user_id,
     )
     repo.save_briefing(b)
     return b

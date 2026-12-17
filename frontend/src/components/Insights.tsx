@@ -22,7 +22,7 @@ function Bars({ title, rows, unit }: { title: string; rows: Row[]; unit: string 
             <span className={`truncate transition-colors ${hover === i ? "text-ink-strong" : "text-ink-soft"}`}>{r.label}</span>
             <span className="relative h-3 rounded-full bg-chip">
               <span
-                className="bar-grow absolute inset-y-0 left-0 rounded-full bg-gold transition-[filter] duration-200"
+                className="bar-grow absolute inset-y-0 left-0 rounded-full bg-gradient-to-r from-sea to-accent transition-[filter] duration-200"
                 style={{ width: `${(r.value / max) * 100}%`, filter: hover !== null && hover !== i ? "saturate(.35) opacity(.55)" : "none", "--i": i } as React.CSSProperties}
               />
             </span>

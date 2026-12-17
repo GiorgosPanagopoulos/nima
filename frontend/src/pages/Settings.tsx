@@ -65,9 +65,9 @@ export default function Settings() {
             >
               {({ isActive }) => (
                 <>
-                  <Icon name={t.icon} className={`size-[18px] ${isActive ? "text-gold" : ""}`} />
+                  <Icon name={t.icon} className={`size-[18px] ${isActive ? "text-accent" : ""}`} />
                   {t.label}
-                  <span className={`absolute inset-x-2 -bottom-px h-0.5 rounded-full bg-gold transition-opacity ${isActive ? "opacity-100" : "opacity-0"}`} />
+                  <span className={`absolute inset-x-2 -bottom-px h-0.5 rounded-full bg-accent transition-opacity ${isActive ? "opacity-100" : "opacity-0"}`} />
                 </>
               )}
             </NavLink>

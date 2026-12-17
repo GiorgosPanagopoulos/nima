@@ -86,7 +86,7 @@ export default function Generate() {
             <legend className="tech-label mb-3">Περίοδος</legend>
             <div className="relative grid grid-cols-4 rounded-xl border border-line-strong bg-bg p-1">
               <span
-                className="absolute top-1 bottom-1 left-1 rounded-lg bg-gold transition-transform duration-300 ease-out"
+                className="absolute top-1 bottom-1 left-1 rounded-lg bg-accent transition-transform duration-300 ease-out"
                 style={{ width: "calc((100% - 8px) / 4)", transform: `translateX(${PERIODS.findIndex((p) => p.h === hours) * 100}%)` }}
                 aria-hidden
               />
@@ -123,10 +123,10 @@ export default function Generate() {
                     onClick={() => toggle(t.id)}
                     style={{ "--i": i } as React.CSSProperties}
                     className={`rise inline-flex h-10 items-center gap-2 rounded-full border px-3.5 text-sm transition-all duration-200 hover:-translate-y-0.5 ${
-                      on ? "border-gold bg-gold/15 text-ink shadow-[0_0_14px_-4px_rgb(201_162_39/.6)]" : "border-line-strong bg-card text-ink-muted hover:text-ink"
+                      on ? "border-accent bg-accent/15 text-ink shadow-[0_0_14px_-4px_color-mix(in_oklab,var(--color-accent)_60%,transparent)]" : "border-line-strong bg-card text-ink-muted hover:text-ink"
                     }`}
                   >
-                    <TopicIcon id={t.id} className={`size-4 ${on ? "text-gold" : ""}`} />
+                    <TopicIcon id={t.id} className={`size-4 ${on ? "text-accent" : ""}`} />
                     {t.name}
                   </button>
                 );
@@ -159,10 +159,10 @@ function Progress({ job, debug }: { job: BriefingJob; debug: boolean }) {
     <section className="card rise relative overflow-hidden p-5" aria-live="polite">
       <div className="mb-3 flex items-baseline justify-between gap-3">
         <h2 className="m-0 text-base font-semibold text-ink-strong">{title}</h2>
-        <span className="font-mono text-sm text-gold tabular-nums">{job.percent}%</span>
+        <span className="font-mono text-sm text-accent tabular-nums">{job.percent}%</span>
       </div>
       <div className="h-2 overflow-hidden rounded-full bg-chip" role="progressbar" aria-valuemin={0} aria-valuemax={100} aria-valuenow={job.percent} aria-label="Πρόοδος">
-        <div className="relative h-full overflow-hidden rounded-full bg-gold transition-[width] duration-700 ease-out" style={{ width: `${Math.max(job.percent, 3)}%` }}>
+        <div className="relative h-full overflow-hidden rounded-full bg-accent transition-[width] duration-700 ease-out" style={{ width: `${Math.max(job.percent, 3)}%` }}>
           <div className="absolute inset-0 w-1/3 animate-[nima-scan_1.6s_ease-in-out_infinite] bg-gradient-to-r from-transparent via-white/40 to-transparent" />
         </div>
       </div>
@@ -189,7 +189,7 @@ function DebugStages({ job }: { job: BriefingJob }) {
       </div>
       <ol className="m-0 flex list-none flex-col gap-2 p-0 font-mono text-xs">
         {STAGES.map(([k, label], i) => (
-          <li key={k} className={i < active ? "text-ink-soft" : i === active ? "font-semibold text-gold" : "text-ink-muted/60"}>
+          <li key={k} className={i < active ? "text-ink-soft" : i === active ? "font-semibold text-accent" : "text-ink-muted/60"}>
             {i < active ? "✓" : i === active ? "›" : "·"} {label}
             {k === "embed" && job.articles > 0 && ` · ${job.articles} άρθρα`}
             {k === "write" && job.events_total > 0 && ` · ${job.events_done}/${job.events_total} γεγονότα`}

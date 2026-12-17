@@ -62,7 +62,7 @@ export default function EventCard({ briefingId, section, event, topicId, default
           <h3 className={`m-0 font-semibold text-ink-strong transition-[font-size] duration-300 ${open ? "text-[22px]" : "text-lg"}`}>{s.title}</h3>
           <p className={`m-0 leading-relaxed text-ink-soft ${open ? "text-[15px]" : "line-clamp-2 text-sm"}`}>{s.summary}</p>
           <button
-            className="mt-1 inline-flex w-fit items-center gap-1.5 font-mono text-xs tracking-wider text-gold uppercase hover:text-[#e3bd45]"
+            className="mt-1 inline-flex w-fit items-center gap-1.5 font-mono text-xs tracking-wider text-accent uppercase hover:text-[#ff8a72]"
             onClick={() => setOpen((o) => !o)}
             aria-expanded={open}
           >

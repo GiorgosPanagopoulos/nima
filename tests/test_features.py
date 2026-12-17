@@ -197,3 +197,24 @@ def test_api_follow_unfollow(client, cfg, monkeypatch):
     assert client.post("/api/v1/follows", json={"briefing_id": b.id, "section": 5, "event": 0}).status_code == 404
     assert client.delete(f"/api/v1/follows/{r.json()['id']}").status_code == 204
     assert client.get("/api/v1/follows").json() == []
+
+
+# ---- briefings list cover ----
+
+def _ev(title, importance, n, img=None, src_imgs=()):
+    return {"synthesis": {"title": title, "importance": importance}, "independent_sources": n,
+            "image": {"image_url": img} if img else None, "sources": [{"image_url": u} for u in src_imgs]}
+
+
+def test_briefing_cover_picks_top_event_and_first_photo():
+    from app.models import briefing_cover
+    secs = [
+        {"topic_name": "Γενικά", "events": [_ev("Α", "medium", 5, "https://x/a.jpg")]},
+        {"topic_name": "Άμυνα", "events": [_ev("Β", "high", 2, None, [None, "https://x/b2.jpg"]), _ev("Γ", "high", 1)]},
+    ]
+    assert briefing_cover(secs) == {"title": "Β", "topic_name": "Άμυνα", "importance": "high", "image_url": "https://x/b2.jpg"}
+    # no photo on the top event: falls back to another event's photo
+    secs[1]["events"][0]["sources"] = []
+    assert briefing_cover(secs)["image_url"] == "https://x/a.jpg"
+    assert briefing_cover([]) is None
+

@@ -79,4 +79,8 @@ export const api = {
   deleteAccount: (confirm_email: string, code: string) =>
     req<{ deleted: boolean }>("/auth/delete", { method: "POST", body: JSON.stringify({ confirm_email, code }) }),
   htmlUrl: (id: string) => `${BASE}/briefings/${encodeURIComponent(id)}/html`,
+  printUrl: (id: string) => `${BASE}/briefings/${encodeURIComponent(id)}/html?print=1`,
+  exportUrl: (id: string, format: "md" | "json") => `${BASE}/briefings/${encodeURIComponent(id)}/export?format=${format}`,
+  deleteBriefing: (id: string) => req<null>(`/briefings/${encodeURIComponent(id)}`, { method: "DELETE" }),
+  deleteBriefings: (ids: string[]) => req<{ deleted: number }>("/briefings/delete", { method: "POST", body: JSON.stringify({ ids }) }),
 };

@@ -43,7 +43,7 @@ function Glyph({ d }: { d: string }) {
 }
 
 const btn =
-  "inline-flex size-9 items-center justify-center rounded-lg border border-line-strong bg-card text-ink-soft transition-all hover:-translate-y-0.5 hover:border-gold/60 hover:text-gold hover:no-underline";
+  "inline-flex size-9 items-center justify-center rounded-lg border border-line-strong bg-card text-ink-soft transition-all hover:-translate-y-0.5 hover:border-accent/60 hover:text-accent hover:no-underline";
 
 /** Quick share for one news item: X, LinkedIn, Facebook, email, native share sheet, copy link. */
 export default function ShareBar({ event }: { event: BriefingEvent }) {

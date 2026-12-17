@@ -102,7 +102,7 @@ def qr_data_uri(data: str) -> str:
     """SVG QR as a data: URI, shown in an <img> (no inline markup from the server)."""
     import segno
 
-    return segno.make(data, error="m").svg_data_uri(scale=5, dark="#0b1220", light="#ffffff", border=2)
+    return segno.make(data, error="m").svg_data_uri(scale=5, dark="#05181c", light="#ffffff", border=2)
 
 
 class Auth:
@@ -144,8 +144,8 @@ class Auth:
         )
         msg.add_alternative(
             "<div style='font-family:system-ui,sans-serif;max-width:520px'>"
-            "<h2 style='color:#0b1220;border-bottom:2px solid #c9a227'>Σύνδεση στο Nima</h2>"
-            f"<p><a href='{url}' style='display:inline-block;background:#c9a227;color:#0b1220;padding:10px 18px;"
+            "<h2 style='color:#05181c;border-bottom:2px solid #d9462a'>Σύνδεση στο Nima</h2>"
+            f"<p><a href='{url}' style='display:inline-block;background:#d9462a;color:#ffffff;padding:10px 18px;"
             "border-radius:8px;font-weight:700;text-decoration:none'>Σύνδεση</a></p>"
             f"<p style='color:#555'>Ισχύει για {mins} λεπτά και μία φορά. "
             "Αν δεν το ζήτησες εσύ, αγνόησε αυτό το email.</p></div>",

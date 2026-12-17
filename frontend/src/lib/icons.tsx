@@ -48,6 +48,10 @@ const UI: Record<string, string> = {
   spark: "M12 3v4M12 17v4M3 12h4M17 12h4M6 6l2.5 2.5M15.5 15.5L18 18M6 18l2.5-2.5M15.5 8.5L18 6",
   user: "M12 12a4 4 0 100-8 4 4 0 000 8zM4 21c0-4 3.6-7 8-7s8 3 8 7",
   lock: "M6 11h12v10H6zM8 11V8a4 4 0 018 0v3M12 15v2",
+  trash: "M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3",
+  download: "M12 4v11M7 10l5 5 5-5M5 20h14",
+  more: "M5 12h.01M12 12h.01M19 12h.01",
+  select: "M4 4h7v7H4zM13 6h7M13 9h5M4 13h7v7H4zM6 16.5l1.5 1.5 2.5-3M13 15h7M13 18h5",
 };
 
 export function Icon({ name, className = "size-5" }: { name: keyof typeof UI | string; className?: string }) {

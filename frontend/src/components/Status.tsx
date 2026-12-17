@@ -8,7 +8,7 @@ export function Loading({ label = "Φόρτωση…", rows = 0 }: { label?: str
   }
   return (
     <div role="status" className="flex items-center gap-3 py-10 text-ink-muted">
-      <span className="size-5 animate-spin rounded-full border-2 border-line-strong border-t-gold" aria-hidden />
+      <span className="size-5 animate-spin rounded-full border-2 border-line-strong border-t-accent" aria-hidden />
       {label}
     </div>
   );
@@ -39,7 +39,7 @@ export function Toggle({ checked, onChange, label, disabled }: {
       disabled={disabled}
       onClick={() => onChange(!checked)}
       className={`relative h-6 w-11 shrink-0 rounded-full border transition-colors duration-300 disabled:opacity-50 ${
-        checked ? "border-gold bg-gold/80" : "border-line-strong bg-chip"
+        checked ? "border-accent bg-accent/80" : "border-line-strong bg-chip"
       }`}
     >
       <span className={`absolute top-0.5 left-0.5 size-[18px] rounded-full bg-white shadow transition-transform duration-300 ${checked ? "translate-x-5" : ""}`} />
