@@ -2,6 +2,7 @@ import { NavLink, Outlet } from "react-router";
 
 const NAV = [
   { to: "/briefings", label: "Briefings" },
+  { to: "/ask", label: "Ερώτηση" },
   { to: "/new", label: "Νέο briefing" },
   { to: "/sources", label: "Πηγές" },
   { to: "/topics", label: "Θεματικές" },

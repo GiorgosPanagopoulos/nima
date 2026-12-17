@@ -1,10 +1,11 @@
 from functools import lru_cache
 
-from fastapi import FastAPI, HTTPException, Request
+from fastapi import FastAPI, HTTPException, Query, Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import HTMLResponse
 from pydantic import BaseModel, Field
 
+from .ask import Answer, AskError, answer_question, search
 from .briefing import generate_briefing
 from .compliance import AI_HEADER
 from .config import load_sources, load_topics, settings
@@ -51,6 +52,12 @@ class GenerateRequest(BaseModel):
     topic_ids: list[str] | None = None
 
 
+class AskRequest(BaseModel):
+    question: str = Field(min_length=3, max_length=500)
+    hours: int = Field(168, ge=1, le=24 * 30)
+    source_ids: list[str] | None = None
+
+
 def _get(briefing_id: str) -> Briefing:
     b = repo().get_briefing(briefing_id)
     if not b:
@@ -82,6 +89,34 @@ def generate(req: GenerateRequest):
     except ValueError as exc:
         raise HTTPException(422, str(exc))
     return {"id": b.id, "stats": b.stats, "errors": b.errors}
+
+
+@app.get("/api/v1/search")
+def search_articles(q: str, hours: int = 168, limit: int = 20, source: list[str] | None = Query(None)):
+    if not q.strip():
+        raise HTTPException(422, "empty query")
+    hits = search(repo(), embedder(), q, hours=min(max(hours, 1), 24 * 30), limit=min(max(limit, 1), 50), source_ids=source)
+    return [
+        {
+            "article_id": h.article.id,
+            "source_name": h.article.source_name,
+            "title": h.article.title,
+            "url": h.article.url,
+            "published_at": h.article.published_at,
+            "snippet": h.article.body[:280],
+            "score": round(h.score, 4),
+            "origin_group": h.group,
+        }
+        for h in hits
+    ]
+
+
+@app.post("/api/v1/ask", response_model=Answer)
+def ask(req: AskRequest):
+    try:
+        return answer_question(repo(), llm(), embedder(), req.question.strip(), hours=req.hours, source_ids=req.source_ids)
+    except AskError as exc:
+        raise HTTPException(502, f"LLM answer failed: {exc}")
 
 
 @app.get("/api/v1/briefings")
