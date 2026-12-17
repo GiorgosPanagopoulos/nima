@@ -1,5 +1,5 @@
 import type {
-  AppConfig, Briefing, BriefingSummary, DigestResult, FollowedStory, GenerateResult, IngestReport, Preferences, SharePack, Source, Topic,
+  Answer, AppConfig, Briefing, BriefingSummary, DigestResult, FollowedStory, GenerateResult, IngestReport, Preferences, SearchHit, SharePack, Source, Topic,
 } from "./types";
 
 const BASE = (import.meta.env.VITE_API_BASE ?? "").replace(/\/$/, "") + "/api/v1";
@@ -56,5 +56,9 @@ export const api = {
   pushUnsubscribe: (endpoint: string) => req<{ removed: boolean }>("/push/unsubscribe", { method: "POST", body: JSON.stringify({ endpoint }) }),
   pushTest: () => req<{ sent: number; removed: number }>("/push/test", { method: "POST" }),
   runDigest: () => req<DigestResult>("/digest/run", { method: "POST" }),
+  search: (q: string, hours: number, signal?: AbortSignal) =>
+    req<SearchHit[]>(`/search?${new URLSearchParams({ q, hours: String(hours) })}`, { signal }),
+  ask: (question: string, hours: number, signal?: AbortSignal) =>
+    req<Answer>("/ask", { method: "POST", body: JSON.stringify({ question, hours }), signal }),
   htmlUrl: (id: string) => `${BASE}/briefings/${encodeURIComponent(id)}/html`,
 };

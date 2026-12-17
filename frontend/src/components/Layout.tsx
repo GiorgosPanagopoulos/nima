@@ -7,13 +7,14 @@ import { useAsync } from "../lib/useAsync";
 
 const NAV = [
   { to: "/briefings", label: "Briefings", short: "Briefings", icon: "briefings" },
+  { to: "/ask", label: "Ερώτηση", short: "Ερώτηση", icon: "ask" },
   { to: "/new", label: "Νέο briefing", short: "Νέο", icon: "new" },
   { to: "/following", label: "Παρακολουθώ", short: "Παρακολουθώ", icon: "eye" },
   { to: "/topics", label: "Θεματικές", short: "Θέματα", icon: "topics" },
   { to: "/notifications", label: "Ειδοποιήσεις", short: "Ειδοποιήσεις", icon: "bell" },
   { to: "/sources", label: "Πηγές", short: "Πηγές", icon: "sources" },
 ];
-const MOBILE = NAV.slice(0, 5); // Πηγές lives in the mobile top bar
+const MOBILE = NAV.filter((n) => n.to !== "/topics" && n.to !== "/sources"); // these two live in the mobile top bar
 
 function Badge({ n }: { n: number }) {
   if (!n) return null;
@@ -103,6 +104,9 @@ export default function Layout() {
         <header className="sticky top-0 z-30 flex items-center justify-between border-b border-line bg-nav/85 px-4 py-2 backdrop-blur md:hidden" style={{ paddingTop: "max(.5rem, env(safe-area-inset-top))" }}>
           <Logo />
           <div className="flex items-center">
+            <NavLink to="/topics" aria-label="Θεματικές" className="flex size-11 items-center justify-center rounded-lg text-ink-soft hover:text-gold">
+              <Icon name="topics" />
+            </NavLink>
             <NavLink to="/sources" aria-label="Πηγές" className="flex size-11 items-center justify-center rounded-lg text-ink-soft hover:text-gold">
               <Icon name="sources" />
             </NavLink>

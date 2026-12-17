@@ -98,6 +98,33 @@ export interface StoryUpdate {
   notified: boolean;
 }
 
+// Mirrors app/ask.py
+export interface SearchHit {
+  article_id: string;
+  source_name: string;
+  title: string;
+  url: string;
+  published_at: string;
+  snippet: string;
+  score: number;
+  origin_group: number;
+}
+
+export interface Citation { n: number; article_id: string; source_name: string; title: string; url: string; published_at: string }
+export interface AnswerClaim { text: string; kind: Kind; citations: number[] }
+
+export interface Answer {
+  question: string;
+  answerable: boolean;
+  claims: AnswerClaim[];
+  gaps: string;
+  citations: Citation[];
+  independent_sources: number;
+  retrieved: number;
+  period_hours: number;
+  llm_model: string;
+}
+
 export interface FollowedStory {
   id: string;
   event_key: string;
