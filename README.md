@@ -11,18 +11,18 @@
 <br/><br/>
 
 [![CI](https://github.com/GiorgosPanagopoulos/nima/actions/workflows/ci.yml/badge.svg)](https://github.com/GiorgosPanagopoulos/nima/actions/workflows/ci.yml)
-![Python](https://img.shields.io/badge/Python-3.12-3776AB?style=for-the-badge&logo=python&logoColor=white)
-![FastAPI](https://img.shields.io/badge/FastAPI-0.115-009688?style=for-the-badge&logo=fastapi&logoColor=white)
-![MongoDB](https://img.shields.io/badge/MongoDB-7-47A248?style=for-the-badge&logo=mongodb&logoColor=white)
-![Claude](https://img.shields.io/badge/Claude-Sonnet_5.5-D97757?style=for-the-badge&logo=anthropic&logoColor=white)
-![Ollama](https://img.shields.io/badge/Ollama-on--prem-000000?style=for-the-badge&logo=ollama&logoColor=white)
+![Python](https://img.shields.io/badge/Python-3.12-0F3035?style=for-the-badge&logo=python&logoColor=FFD43B&labelColor=05181C)
+![FastAPI](https://img.shields.io/badge/FastAPI-0.115-0F3035?style=for-the-badge&logo=fastapi&logoColor=009688&labelColor=05181C)
+![MongoDB](https://img.shields.io/badge/MongoDB-7-0F3035?style=for-the-badge&logo=mongodb&logoColor=47A248&labelColor=05181C)
+![Claude](https://img.shields.io/badge/Claude-Sonnet_5.5-0F3035?style=for-the-badge&logo=anthropic&logoColor=D97757&labelColor=05181C)
+![Ollama](https://img.shields.io/badge/Ollama-on--prem-0F3035?style=for-the-badge&logo=ollama&logoColor=white&labelColor=05181C)
 <br/>
-![React](https://img.shields.io/badge/React-19-61DAFB?style=for-the-badge&logo=react&logoColor=black)
-![TypeScript](https://img.shields.io/badge/TypeScript-5.9-3178C6?style=for-the-badge&logo=typescript&logoColor=white)
-![Vite](https://img.shields.io/badge/Vite-8-646CFF?style=for-the-badge&logo=vite&logoColor=white)
-![Tailwind CSS](https://img.shields.io/badge/Tailwind_CSS-v4-06B6D4?style=for-the-badge&logo=tailwindcss&logoColor=white)
-![PWA](https://img.shields.io/badge/PWA-installable-5A0FC8?style=for-the-badge&logo=pwa&logoColor=white)
-![Tests](https://img.shields.io/badge/tests-92_passing-2E7D4F?style=for-the-badge&logo=pytest&logoColor=white)
+![React](https://img.shields.io/badge/React-19-0F3035?style=for-the-badge&logo=react&logoColor=61DAFB&labelColor=05181C)
+![TypeScript](https://img.shields.io/badge/TypeScript-5.9-0F3035?style=for-the-badge&logo=typescript&logoColor=3178C6&labelColor=05181C)
+![Vite](https://img.shields.io/badge/Vite-8-0F3035?style=for-the-badge&logo=vite&logoColor=646CFF&labelColor=05181C)
+![Tailwind CSS](https://img.shields.io/badge/Tailwind_CSS-v4-0F3035?style=for-the-badge&logo=tailwindcss&logoColor=06B6D4&labelColor=05181C)
+![PWA](https://img.shields.io/badge/PWA-installable-0F3035?style=for-the-badge&logo=pwa&logoColor=white&labelColor=05181C)
+![Tests](https://img.shields.io/badge/tests-114_passing-FF6A4D?style=for-the-badge&logo=pytest&logoColor=white&labelColor=05181C)
 
 </div>
 
@@ -105,6 +105,7 @@ It runs with the Claude API, or fully locally with Ollama or vLLM and local embe
 ## 🏗️ Architecture
 
 ```mermaid
+%%{init: {"theme": "base", "themeVariables": {"primaryColor": "#0A262B", "primaryTextColor": "#F2FBFA", "primaryBorderColor": "#35D0BD", "lineColor": "#FF6A4D", "secondaryColor": "#0F3035", "tertiaryColor": "#05181C", "clusterBkg": "#082024", "clusterBorder": "#1D4C53", "edgeLabelBackground": "#05181C", "fontFamily": "Inter, Segoe UI, sans-serif"}}}%%
 graph TD
     Feeds["📡 RSS feeds<br/>13 Greek and international outlets"] --> Ingest
 
