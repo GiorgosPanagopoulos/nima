@@ -250,6 +250,7 @@ Serve the frontend over HTTPS. Then use **Add to Home Screen** in iOS Safari, or
 | `OG_IMAGE_FALLBACK` | `true` | Fetch `og:image` when the feed has no photo |
 | `SOCIAL_SHARING_ENABLED` | `true` | LLM-written posts per platform |
 | `SMTP_*`, `PUBLIC_URL` | empty | Email delivery and links back to the app |
+| `UNSUBSCRIBE_SECRET` | empty | HMAC key for one-click unsubscribe links (set in production) |
 | `VAPID_PUBLIC_KEY` / `VAPID_PRIVATE_KEY` / `VAPID_SUBJECT` | empty | Web Push keys (`cli vapid-keys`) |
 | `SCHEDULER_ENABLED` | `false` | Run the scheduler inside the API process (single worker) |
 

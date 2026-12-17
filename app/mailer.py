@@ -1,9 +1,11 @@
+import copy
 import smtplib
 import ssl
 from collections.abc import Callable
 from email.message import EmailMessage
-from email.utils import formatdate, make_msgid
+from email.utils import formatdate, getaddresses, make_msgid
 
+from .compliance import email_compliance, make_unsub_token, no_link_footer
 from .config import Settings
 from .models import Briefing
 from .render import render_html
@@ -55,6 +57,37 @@ def build_message(b: Briefing, to: list[str], cfg: Settings) -> EmailMessage:
     return msg
 
 
+def per_recipient(msg: EmailMessage, cfg: Settings) -> list[EmailMessage]:
+    """One copy per recipient (recipients don't see each other), each with a privacy footer and,
+    when public_url is set, a one-click unsubscribe link (GDPR Art. 21, RFC 8058)."""
+    to = [a for _, a in getaddresses([msg.get("To", "")]) if a]
+    base = cfg.public_url.rstrip("/")
+    out = []
+    for addr in to:
+        m = copy.deepcopy(msg)
+        m.replace_header("To", addr)
+        del m["Message-ID"]
+        m["Message-ID"] = make_msgid(domain="nima.local")
+        if base:
+            headers, text, html = email_compliance(base, make_unsub_token(addr, cfg.unsub_secret), f"{base}/ai")
+        else:
+            headers, text, html = no_link_footer()
+        for k, v in headers.items():
+            m[k] = v
+        for part in m.walk():
+            ct = part.get_content_type()
+            if part.is_multipart() or ct not in ("text/plain", "text/html"):
+                continue
+            body = part.get_content()
+            if ct == "text/plain":
+                body = f"{body.rstrip()}\n\n--\n{text}\n"
+            else:
+                body = body.replace("</body>", html + "</body>") if "</body>" in body else body + html
+            part.set_content(body, subtype=ct.split("/")[1])
+        out.append(m)
+    return out
+
+
 def smtp_sender(cfg: Settings) -> Sender:
     if not cfg.email_configured:
         raise EmailNotConfigured("SMTP is not configured (set SMTP_HOST and SMTP_FROM)")
@@ -70,6 +103,7 @@ def smtp_sender(cfg: Settings) -> Sender:
                 server.starttls(context=ctx)
             if cfg.smtp_user:
                 server.login(cfg.smtp_user, cfg.smtp_password)
-            server.send_message(msg)
+            for m in per_recipient(msg, cfg):
+                server.send_message(m)
 
     return send

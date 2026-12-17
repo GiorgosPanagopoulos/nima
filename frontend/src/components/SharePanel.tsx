@@ -1,6 +1,7 @@
 import { useId, useState } from "react";
 import type { Platform, SharePack } from "../api/types";
 import { hostOf } from "../lib/format";
+import AiNotice from "./AiNotice";
 
 // t.co counts each link as 23 chars + 1 space; matches social.py fit_x
 const X_ROOM = 280 - 23 - 1;
@@ -37,6 +38,7 @@ export default function SharePanel({ share, onRegenerate }: Props) {
           </button>
         </div>
       </div>
+      {share && <AiNotice compact />}
       {err && <div role="alert" className="text-xs text-high">{err}</div>}
       {share && (
         // key resets edited text when posts are regenerated

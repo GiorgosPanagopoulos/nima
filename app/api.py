@@ -1,13 +1,16 @@
 from contextlib import asynccontextmanager
 from functools import lru_cache
+from html import escape
+from urllib.parse import urlencode
 
-from fastapi import FastAPI, HTTPException, Query
+from fastapi import FastAPI, HTTPException, Query, Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import HTMLResponse
 from pydantic import BaseModel, Field
 
 from .ask import Answer, AskError, answer_question, search
 from .briefing import generate_briefing
+from .compliance import AI_HEADER, read_unsub_token
 from .config import load_sources, load_topics, settings
 from .embed import E5Embedder
 from .ingest import run_ingest
@@ -33,7 +36,19 @@ async def lifespan(_app: FastAPI):
 
 
 app = FastAPI(title="Nima API", version="0.2.0", lifespan=lifespan)
-app.add_middleware(CORSMiddleware, allow_origins=settings.cors_origins, allow_methods=["*"], allow_headers=["*"])
+app.add_middleware(CORSMiddleware, allow_origins=settings.cors_origins, allow_methods=["*"], allow_headers=["*"], expose_headers=[AI_HEADER])
+
+
+AI_PATHS = ("/api/v1/briefings", "/api/v1/ask")
+
+
+@app.middleware("http")
+async def mark_ai_output(request: Request, call_next):
+    # Machine-readable marking of AI-generated responses (AI Act Art. 50(2))
+    resp = await call_next(request)
+    if request.url.path.startswith(AI_PATHS):
+        resp.headers[AI_HEADER] = "true"
+    return resp
 
 
 @lru_cache
@@ -320,3 +335,39 @@ def regenerate_share(briefing_id: str, s: int, e: int):
     ev.share = build_share_pack(llm(), ev)
     repo().save_briefing(b)
     return ev.share
+
+
+# ---- One-click unsubscribe (GDPR Art. 21, RFC 8058) ----
+
+_UNSUB_PAGE = (
+    "<!DOCTYPE html><html lang='el'><head><meta charset='utf-8'><title>Nima · Διαγραφή</title></head>"
+    "<body style='font-family:system-ui,sans-serif;max-width:560px;margin:3rem auto;padding:0 1rem'>{}</body></html>"
+)
+
+
+def _unsub_email(token: str) -> str:
+    email = read_unsub_token(token, settings.unsub_secret)
+    if not email:
+        raise HTTPException(400, "invalid unsubscribe link")
+    return email
+
+
+@app.get("/api/v1/unsubscribe", response_class=HTMLResponse)
+def unsubscribe_confirm(token: str):
+    # GET only confirms: link scanners must not unsubscribe people
+    _unsub_email(token)
+    return _UNSUB_PAGE.format(
+        "<h1>Διαγραφή από τα briefings</h1><p>Θα σταματήσετε να λαμβάνετε emails από το Nima.</p>"
+        f"<form method='post' action='?{escape(urlencode({'token': token}))}'>"
+        "<button type='submit'>Διαγραφή</button></form>"
+    )
+
+
+@app.post("/api/v1/unsubscribe", response_class=HTMLResponse)
+def unsubscribe(token: str):
+    # token in the query string for both the form and RFC 8058 one-click POST
+    email = _unsub_email(token)
+    p = repo().get_preferences()
+    p.email.recipients = [r for r in p.email.recipients if r.lower() != email.lower()]
+    repo().save_preferences(p)
+    return _UNSUB_PAGE.format("<h1>Έγινε διαγραφή</h1><p>Η διεύθυνσή σας αφαιρέθηκε από τους παραλήπτες.</p>")

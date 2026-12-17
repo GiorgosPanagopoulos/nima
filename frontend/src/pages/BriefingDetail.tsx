@@ -2,6 +2,7 @@ import { useMemo, useState } from "react";
 import { Link, useParams } from "react-router";
 import { api } from "../api/client";
 import type { Briefing } from "../api/types";
+import AiNotice from "../components/AiNotice";
 import EmailButton from "../components/EmailButton";
 import EventCard from "../components/EventCard";
 import Hero from "../components/Hero";
@@ -77,6 +78,7 @@ function BriefingView({ b, onChange }: { b: Briefing; onChange: (b: Briefing) =>
         </div>
       </header>
 
+      <AiNotice model={b.llm_model} />
       {top && <Hero event={top.e} topicId={top.s.topic_id} topicName={top.s.topic_name} onOpen={openTop} />}
 
       <div className="grid grid-cols-2 gap-3 md:grid-cols-4">

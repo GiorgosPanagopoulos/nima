@@ -1,5 +1,6 @@
 import { Navigate, Route, Routes } from "react-router";
 import Layout from "./components/Layout";
+import AiTransparency from "./pages/AiTransparency";
 import Ask from "./pages/Ask";
 import BriefingDetail from "./pages/BriefingDetail";
 import BriefingsList from "./pages/BriefingsList";
@@ -21,6 +22,7 @@ export default function App() {
         <Route path="new" element={<Generate />} />
         <Route path="sources" element={<Sources />} />
         <Route path="topics" element={<Topics />} />
+        <Route path="ai" element={<AiTransparency />} />
         <Route path="following" element={<Following />} />
         <Route path="notifications" element={<Notifications />} />
         <Route path="*" element={<NotFound />} />

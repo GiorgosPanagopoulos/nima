@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { useSearchParams } from "react-router";
 import { api } from "../api/client";
 import type { Answer, Citation, SearchHit } from "../api/types";
+import AiNotice from "../components/AiNotice";
 import { Chip, KindBadge } from "../components/Badges";
 import { Empty, ErrorBox } from "../components/Status";
 import { fmtDateTime, hostOf } from "../lib/format";
@@ -196,7 +197,8 @@ function AnswerCard({ a }: { a: Answer }) {
         </p>
       )}
       <Sources items={a.citations} />
-      <p className="m-0 text-xs text-ink-muted">Μοντέλο: {a.llm_model}. Τα links προέρχονται από τη βάση, όχι από το μοντέλο.</p>
+      <AiNotice model={a.llm_model} />
+      <p className="m-0 text-xs text-ink-muted">Τα links προέρχονται από τη βάση, όχι από το μοντέλο.</p>
     </article>
   );
 }

@@ -53,7 +53,8 @@ def run_digest(
         events = [e for sec in b.sections for e in sec.events]
         top = max(events, key=lambda e: (e.synthesis.importance == "high", e.independent_sources))
         out["push"] = broadcast(repo, push, payload(
-            b.title, f"{len(events)} γεγονότα · {top.synthesis.title}", f"/briefings/{b.id}", tag="briefing"))
+            # event title is AI-written: disclose it (AI Act Art. 50)
+            b.title, f"{len(events)} γεγονότα · {top.synthesis.title} · Σύνοψη ΤΝ", f"/briefings/{b.id}", tag="briefing"))
     return out
 
 
