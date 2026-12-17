@@ -19,11 +19,11 @@ sources:
   - id: kathimerini
     name: Καθημερινή
     url: https://www.kathimerini.gr
-    feed_url: https://www.kathimerini.gr/feed/    # unverified
+    feed_url: https://www.kathimerini.gr/infeeds/rss/nx-rss-feed.xml   # verified 17/12/2026, 100 items (/feed/ returns 410)
   - id: cnngr
     name: CNN Greece
     url: https://www.cnn.gr
-    feed_url: https://www.cnn.gr/?format=feed&type=rss   # unverified
+    feed_url: https://www.cnn.gr/eidhseis?format=feed&type=rss   # homepage autodiscovery 17/12/2026 (root ?format=feed is 404)
 
   # --- International (English). Briefings are still written in Greek, with links to the originals.
   # Added 14/12/2026, not yet verified from a network that allows them: run check-sources.
