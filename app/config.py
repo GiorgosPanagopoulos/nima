@@ -28,8 +28,12 @@ class Settings(BaseSettings):
     # Tune after a few real runs (python -m app.cli inspect). Calibrated for multilingual-e5:
     # passage-passage cosines are ~0.75-0.85 for unrelated news, ~0.88-0.95 for the same event,
     # ~0.97+ for wire copies; query-passage (topic) cosines ~0.75-0.80 unrelated, ~0.82-0.88 related.
-    topic_threshold: float = 0.82
-    topic_margin: float = 0.02  # embedding match must beat the article's mean topic score by this much
+    # First real run (17/12/2026, 674 articles): pairs median 0.772, p90 0.813, p99 0.846;
+    # article-topic best median 0.827, 2nd 0.818, mean 0.794.
+    topic_threshold: float = 0.84
+    topic_margin: float = 0.03  # embedding match must beat the article's mean topic score by this much
+    topic_gap: float = 0.015  # ...and its second-best topic by this much
+    event_same_source_penalty: float = 0.03  # same-outlet pairs need this much more similarity
     topic_min_share: float = 0.5  # share of an event's articles that must match a topic
     event_threshold: float = 0.88  # mean similarity to every article of the event (raised per batch if needed)
     near_dup_jaccard: float = 0.5

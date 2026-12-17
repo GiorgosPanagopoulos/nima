@@ -12,9 +12,11 @@ def topic_text(t: Topic) -> str:
 
 
 def _kw_pattern(kw: str) -> re.Pattern:
-    k = re.escape(fold(kw))
-    # short keywords (ΕΕ, AI) must match a whole word; longer ones act as stems (τουρκ -> τουρκια, τουρκικη)
-    return re.compile(rf"\b{k}\b" if len(kw) <= 3 else rf"\b{k}")
+    # short keywords (ΕΕ, AI) and keywords ending in "!" (Βουλή!) match a whole word;
+    # longer ones act as stems (τουρκ -> τουρκια, τουρκικη)
+    whole = kw.endswith("!") or len(kw) <= 3
+    k = re.escape(fold(kw.rstrip("!")))
+    return re.compile(rf"\b{k}\b" if whole else rf"\b{k}")
 
 
 def _unit(m: np.ndarray) -> np.ndarray:
@@ -28,15 +30,20 @@ def assign_topics(
     topics: list[Topic],
     topic_vecs: np.ndarray,
     threshold: float,
-    margin: float = 0.02,
+    margin: float = 0.03,
+    gap: float = 0.015,
+    source_topics: dict[str, list[str]] | None = None,
 ) -> list[list[str]]:
     """Topics each article really belongs to.
 
     e5 query-passage cosines are compressed (unrelated ~0.75-0.80, related ~0.82-0.88), so an
     absolute cut alone lets everything through. A match needs one of:
-    - a keyword in the title,
+    - a keyword in the title, unless the embedding scores the topic below the article's average,
     - two distinct keywords in the body, or one keyword plus an embedding score `margin` above the article's mean,
-    - embedding: this is the article's best topic, above threshold and `margin` above its mean topic score.
+    - embedding alone: the best topic, above threshold, `margin` above the article's mean topic score and
+      `gap` above its second-best topic (real e5 data: best 0.827 vs 2nd 0.818 at the median, so a bare
+      best-topic pick is mostly noise),
+    - the feed itself is about the topic (Source.topics, e.g. world-news feeds -> international).
     match_all topics ("Γενικά") take part in nothing here; pass all topics, not only the selected ones,
     so that ranks are meaningful.
     """
@@ -49,15 +56,20 @@ def assign_topics(
     for i, a in enumerate(articles):
         title, body = fold(a.title), fold(a.body[:1500])
         row = sims[i]
-        rank = {scored[j]: r for r, j in enumerate(np.argsort(-row))}
+        order = np.argsort(-row)
+        rank = {scored[j]: r for r, j in enumerate(order)}
         rel = row - row.mean()
+        lead = float(row[order[0]] - row[order[1]]) if len(order) > 1 else 1.0
+        fixed = set((source_topics or {}).get(a.source_id, []))
         hits = []
         for k, j in enumerate(scored):
             t = topics[j]
-            in_title = any(p.search(title) for p in pats[t.id])
+            # a stem can collide with an unrelated word (ασυλ- in ασυλία = immunity): a title keyword
+            # counts only if the embedding does not put the topic below the article's average
+            in_title = rel[k] >= 0 and any(p.search(title) for p in pats[t.id])
             in_body = sum(1 for p in pats[t.id] if p.search(body))
-            by_emb = rank[j] == 0 and row[k] >= threshold and rel[k] >= margin
-            if in_title or in_body >= 2 or (in_body == 1 and rel[k] >= margin) or by_emb:
+            by_emb = rank[j] == 0 and row[k] >= threshold and rel[k] >= margin and lead >= gap
+            if t.id in fixed or in_title or in_body >= 2 or (in_body == 1 and rel[k] >= margin) or by_emb:
                 hits.append(t.id)
         out.append(hits)
     return out
@@ -94,6 +106,7 @@ def cluster_events(
     threshold: float,
     window: timedelta = timedelta(hours=48),
     min_link: float | None = None,
+    same_source_penalty: float = 0.03,
 ) -> list[list[int]]:
     """Greedy average-linkage clustering in publication order. Returns lists of article indices.
 
@@ -103,10 +116,17 @@ def cluster_events(
     No centroids on purpose: with e5 any two news texts score ~0.8, and the centroid of k unrelated
     articles scores ρ·√k/√(1+(k-1)ρ) against another unrelated one (0.82 -> 0.88 at k=4), so a
     centroid cluster snowballs into a mix of unrelated stories.
+
+    Pairs from the same outlet score `same_source_penalty` lower: outlets reuse title templates
+    ("Συντάξεις Ιανουαρίου 2027: ...") that make different stories look alike. Real wire copies
+    across outlets and true same-outlet follow-ups (~0.93+) still pass.
     """
     floor = threshold - 0.05 if min_link is None else min_link
     v = _unit(vecs)
     sims = v @ v.T
+    if same_source_penalty:
+        src = np.array([a.source_id for a in articles])
+        sims = sims - same_source_penalty * (src[:, None] == src[None, :])
     order = sorted(range(len(articles)), key=lambda i: articles[i].published_at)
     clusters: list[list[int]] = []
     last = []
