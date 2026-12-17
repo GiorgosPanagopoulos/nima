@@ -9,6 +9,7 @@ from html import escape
 
 import numpy as np
 
+from .auth import LOCAL_USER
 from .briefing import ensure_embeddings
 from .config import Settings
 from .mailer import Sender
@@ -26,14 +27,16 @@ def _unit(v: np.ndarray) -> np.ndarray:
     return v / n if n else v
 
 
-def follow_event(repo, embedder, b: Briefing, s: int, e: int, now: datetime | None = None) -> FollowedStory:
+def follow_event(
+    repo, embedder, b: Briefing, s: int, e: int, now: datetime | None = None, user_id: str = LOCAL_USER,
+) -> FollowedStory:
     try:
         sec = b.sections[s]
         ev = sec.events[e]
     except IndexError:
         raise FollowError("event not found")
     key = event_key(r.article_id for r in ev.sources)
-    for f in repo.list_follows():
+    for f in repo.list_follows(user_id):
         if f.event_key == key:
             return f
     arts = repo.get_articles([r.article_id for r in ev.sources])
@@ -44,6 +47,7 @@ def follow_event(repo, embedder, b: Briefing, s: int, e: int, now: datetime | No
     now = now or datetime.now(timezone.utc)
     f = FollowedStory(
         id=uuid.uuid4().hex,
+        user_id=user_id,
         event_key=key,
         title=ev.synthesis.title,
         summary=ev.synthesis.summary,
@@ -120,37 +124,48 @@ def build_alert(stories: list[tuple[FollowedStory, list[StoryUpdate]]], to: list
     return msg
 
 
+def _by_user(repo, found: dict[str, list[StoryUpdate]]) -> dict[str, list[tuple[FollowedStory, list[StoryUpdate]]]]:
+    out: dict[str, list] = {}
+    for f in repo.list_follows():
+        if f.id in found:
+            out.setdefault(f.user_id, []).append((f, found[f.id]))
+    return out
+
+
 def notify_follows(repo, found: dict[str, list[StoryUpdate]], cfg: Settings, send: Sender | None) -> bool:
+    """One alert email per user, with only that user's followed stories."""
     if not found or send is None:
         return False
-    prefs = repo.get_preferences()
-    if not (prefs.email.follow_alerts and prefs.email.recipients):
-        return False
-    stories = [(f, found[f.id]) for f in repo.list_follows() if f.id in found]
-    send(build_alert(stories, prefs.email.recipients, cfg))
-    for f, _ in stories:
-        ids = {u.article_id for u in found[f.id]}
-        for u in f.updates:
-            if u.article_id in ids:
-                u.notified = True
-        repo.save_follow(f)
-    return True
+    sent = False
+    for uid, stories in _by_user(repo, found).items():
+        prefs = repo.get_preferences(uid)
+        if not (prefs.email.follow_alerts and prefs.email.recipients):
+            continue
+        send(build_alert(stories, prefs.email.recipients, cfg))
+        sent = True
+        for f, ups in stories:
+            ids = {u.article_id for u in ups}
+            for u in f.updates:
+                if u.article_id in ids:
+                    u.notified = True
+            repo.save_follow(f)
+    return sent
 
 
 def push_follows(repo, found: dict[str, list[StoryUpdate]], send) -> dict:
-    """One Web Push per followed story that has new articles."""
+    """One Web Push per followed story that has new articles, to its owner's devices only."""
     from .push import broadcast, payload
 
-    if not found or send is None or not repo.get_preferences().push.follow_alerts:
-        return {"sent": 0, "removed": 0}
     total = {"sent": 0, "removed": 0}
-    for f in repo.list_follows():
-        ups = found.get(f.id)
-        if not ups:
+    if not found or send is None:
+        return total
+    for uid, stories in _by_user(repo, found).items():
+        if not repo.get_preferences(uid).push.follow_alerts:
             continue
-        latest = ups[-1]
-        more = f" (+{len(ups) - 1} ακόμα)" if len(ups) > 1 else ""
-        r = broadcast(repo, send, payload(f"Νέα εξέλιξη: {f.title}", f"{latest.source_name}: {latest.title}{more}",
-                                          "/following", tag=f"follow-{f.id}"))
-        total = {k: total[k] + r[k] for k in total}
+        for f, ups in stories:
+            latest = ups[-1]
+            more = f" (+{len(ups) - 1} ακόμα)" if len(ups) > 1 else ""
+            r = broadcast(repo, send, payload(f"Νέα εξέλιξη: {f.title}", f"{latest.source_name}: {latest.title}{more}",
+                                              "/following", tag=f"follow-{f.id}"), user_id=uid)
+            total = {k: total[k] + r[k] for k in total}
     return total

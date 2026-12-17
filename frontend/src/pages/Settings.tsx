@@ -1,6 +1,8 @@
 import { Navigate, NavLink, useParams } from "react-router";
 import { Icon } from "../lib/icons";
+import { useAuth } from "../lib/auth";
 import { useConfig } from "../lib/config";
+import Account from "./Account";
 import Notifications from "./Notifications";
 import Page, { EmbeddedContext, Title } from "./Page";
 import Sources from "./Sources";
@@ -11,6 +13,9 @@ export const SETTINGS_TABS = [
   { id: "notifications", label: "Ειδοποιήσεις", icon: "bell", Component: Notifications },
   { id: "sources", label: "Πηγές", icon: "sources", Component: Sources },
 ] as const;
+
+// Shown only when accounts are on (shared server)
+const ACCOUNT_TAB = { id: "account", label: "Λογαριασμός", icon: "user", Component: Account } as const;
 
 function SystemStatus() {
   const cfg = useConfig();
@@ -34,7 +39,9 @@ function SystemStatus() {
 
 export default function Settings() {
   const { tab } = useParams();
-  const current = SETTINGS_TABS.find((t) => t.id === tab);
+  const { user } = useAuth();
+  const tabs = user ? [...SETTINGS_TABS, ACCOUNT_TAB] : SETTINGS_TABS;
+  const current = tabs.find((t) => t.id === tab);
   if (!current) return <Navigate to="/settings/topics" replace />;
   const { Component } = current;
 
@@ -44,7 +51,7 @@ export default function Settings() {
         <Title>Ρυθμίσεις</Title>
         <SystemStatus />
         <div role="tablist" aria-label="Ρυθμίσεις" className="flex gap-1 overflow-x-auto border-b border-line">
-          {SETTINGS_TABS.map((t) => (
+          {tabs.map((t) => (
             <NavLink
               key={t.id}
               to={`/settings/${t.id}`}

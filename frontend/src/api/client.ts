@@ -1,5 +1,5 @@
 import type {
-  Answer, AppConfig, Briefing, BriefingJob, BriefingSummary, DigestResult, FollowedStory, IngestReport, Preferences, SearchHit, SharePack, Source, Topic,
+  Answer, AppConfig, AuthMe, Briefing, BriefingJob, BriefingSummary, DigestResult, FollowedStory, IngestReport, Preferences, SearchHit, SharePack, Source, Topic, TotpSetup,
 } from "./types";
 
 const BASE = (import.meta.env.VITE_API_BASE ?? "").replace(/\/$/, "") + "/api/v1";
@@ -8,11 +8,16 @@ export class ApiError extends Error {
   constructor(public status: number, message: string) { super(message); }
 }
 
+/** Fired when a request needs a session (accounts on, signed out or expired). */
+export const UNAUTHORIZED = "nima:unauthorized";
+
 async function req<T>(path: string, init?: RequestInit): Promise<T> {
   const res = await fetch(BASE + path, {
     ...init,
+    credentials: "include",
     headers: { "Content-Type": "application/json", ...init?.headers },
   });
+  if (res.status === 401 && !path.startsWith("/auth/")) window.dispatchEvent(new Event(UNAUTHORIZED));
   if (!res.ok) {
     let msg = res.statusText;
     try {
@@ -61,5 +66,17 @@ export const api = {
     req<SearchHit[]>(`/search?${new URLSearchParams({ q, hours: String(hours) })}`, { signal }),
   ask: (question: string, hours: number, signal?: AbortSignal) =>
     req<Answer>("/ask", { method: "POST", body: JSON.stringify({ question, hours }), signal }),
+  me: () => req<AuthMe>("/auth/me"),
+  login: (email: string) => req<{ sent: boolean }>("/auth/login", { method: "POST", body: JSON.stringify({ email }) }),
+  verify: (token: string) => req<{ mfa_required: boolean }>("/auth/verify", { method: "POST", body: JSON.stringify({ token }) }),
+  mfa: (code: string) => req<{ ok: boolean }>("/auth/mfa", { method: "POST", body: JSON.stringify({ code }) }),
+  logout: () => req<{ ok: boolean }>("/auth/logout", { method: "POST" }),
+  totpSetup: () => req<TotpSetup>("/auth/totp/setup", { method: "POST" }),
+  totpEnable: (code: string) => req<{ recovery_codes: string[] }>("/auth/totp/enable", { method: "POST", body: JSON.stringify({ code }) }),
+  totpDisable: (code: string) => req<{ ok: boolean }>("/auth/totp/disable", { method: "POST", body: JSON.stringify({ code }) }),
+  recoveryCodes: (code: string) => req<{ recovery_codes: string[] }>("/auth/recovery-codes", { method: "POST", body: JSON.stringify({ code }) }),
+  exportData: () => req<unknown>("/auth/export"),
+  deleteAccount: (confirm_email: string, code: string) =>
+    req<{ deleted: boolean }>("/auth/delete", { method: "POST", body: JSON.stringify({ confirm_email, code }) }),
   htmlUrl: (id: string) => `${BASE}/briefings/${encodeURIComponent(id)}/html`,
 };

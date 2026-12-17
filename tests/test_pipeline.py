@@ -1,6 +1,5 @@
 from urllib.parse import parse_qs, urlsplit
 
-import numpy as np
 import pytest
 
 from app.briefing import generate_briefing

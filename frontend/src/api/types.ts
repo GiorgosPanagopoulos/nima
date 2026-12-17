@@ -89,6 +89,7 @@ export interface PushPrefs { follow_alerts: boolean; briefings: boolean }
 export interface Preferences { topic_ids: string[]; email: EmailPrefs; push: PushPrefs }
 
 export interface AppConfig {
+  auth_enabled: boolean;
   llm_model: string;
   social_sharing_enabled: boolean;
   email_configured: boolean;
@@ -159,3 +160,7 @@ export interface IngestReport {
 }
 
 export const eventKey = (ids: string[]) => [...ids].sort().join(",");
+
+export interface AuthUser { id: string; email: string; created_at: string; totp_enabled: boolean; recovery_codes_left: number }
+export interface AuthMe { auth_enabled: boolean; user: AuthUser | null }
+export interface TotpSetup { secret: string; otpauth_uri: string; qr_data_uri: string }

@@ -14,7 +14,7 @@ jobs:
         with:
           python-version: "3.12"
       # sentence-transformers is not needed by the tests; LLM SDKs are (provider tests)
-      - run: pip install fastapi pydantic pydantic-settings pymongo feedparser numpy pyyaml pytest httpx pywebpush "anthropic>=0.77" openai
+      - run: pip install fastapi pydantic pydantic-settings pymongo feedparser numpy pyyaml pytest httpx pywebpush "anthropic>=0.77" openai pyotp segno
       - run: pytest -q
 
   frontend:

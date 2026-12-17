@@ -15,6 +15,7 @@ const OUT = fileURLToPath(new URL("../../../docs/screenshots/", import.meta.url)
 function api(path, method) {
   const p = path.replace(/^\/api\/v1/, "").split("?")[0];
   if (p === "/config") return mock.config;
+  if (p === "/auth/me") return mock.me;
   if (p === "/topics") return mock.topics;
   if (p === "/sources") return mock.sources;
   if (p === "/preferences") return mock.preferences;
@@ -98,6 +99,7 @@ try {
   await shoot("mosaic.png", { path: B, scrollTo: "sec-general", offset: -24 });
   await shoot("topics.png", { path: "/settings/topics" });
   await shoot("following.png", { path: "/following" });
+  await shoot("account.png", { path: "/settings/account" });
   await shoot("notifications.png", { path: "/settings/notifications" });
   await shoot("light.png", { path: B, theme: "light" });
   await shoot("light-event.png", { path: B, theme: "light", scrollTo: "sec-greek-turkish", offset: -24 });

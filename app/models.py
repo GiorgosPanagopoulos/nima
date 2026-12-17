@@ -67,6 +67,14 @@ class Development(BaseModel):
 
 
 class EventSynthesis(BaseModel):
+    # Decided first: the articles were grouped automatically and the grouping can be wrong
+    single_event: bool = Field(
+        True,
+        description="true if the articles report one specific event or story; false if they are a mix of unrelated stories",
+    )
+    unrelated_article_ids: list[str] = Field(
+        default_factory=list, description="Ids of articles that are not about the main event, e.g. ['a4']"
+    )
     title: str = Field(description="Short event title in Greek")
     summary: str = Field(description="2-4 sentence synthesis in Greek, facts only")
     key_developments: list[Development]
@@ -136,7 +144,7 @@ class Briefing(_Doc):
     errors: list[str] = []
 
 
-# ---- User preferences (single profile until accounts exist) ----
+# ---- User preferences (one document per account; "default" when accounts are off) ----
 
 HHMM = r"^([01]\d|2[0-3]):[0-5]\d$"
 
@@ -208,6 +216,7 @@ class StoryUpdate(BaseModel):
 
 
 class FollowedStory(_Doc):
+    user_id: str = "default"  # auth.LOCAL_USER
     event_key: str  # sorted source article ids of the followed event
     title: str
     summary: str
@@ -221,7 +230,7 @@ class FollowedStory(_Doc):
     updates: list[StoryUpdate] = []
 
     def public(self) -> dict:
-        d = self.model_dump(exclude={"centroid", "article_ids"})
+        d = self.model_dump(exclude={"centroid", "article_ids", "user_id"})
         d["unseen"] = sum(1 for u in self.updates if not u.seen)
         return d
 

@@ -10,6 +10,8 @@ import numpy as np
 from .cluster import (
     assign_topics,
     cluster_events,
+    cluster_topics,
+    effective_event_threshold,
     independent_count,
     origin_groups,
     pick_representatives,
@@ -20,7 +22,7 @@ from .embed import Embedder
 from .llm import LLMProvider
 from .models import Article, Briefing, BriefingEvent, BriefingSection, BriefingStats, SourceRef, Topic
 from .social import build_share_pack
-from .synthesize import SynthesisError, synthesize_event
+from .synthesize import IncoherentEvent, SynthesisError, renumber_text, synthesize_event
 
 log = logging.getLogger(__name__)
 _IMPORTANCE = {"high": 2, "medium": 1, "low": 0}
@@ -28,6 +30,7 @@ _IMPORTANCE = {"high": 2, "medium": 1, "low": 0}
 
 @dataclass
 class _Cluster:
+    idx: list[int]  # indices into the briefing's article list
     articles: list[Article]
     groups: list[int]
     independent: int
@@ -48,9 +51,9 @@ def ensure_embeddings(repo, embedder: Embedder, articles: list[Article]) -> None
     repo.set_embeddings({a.id: a.embedding for a in missing})
 
 
-def _meta(arts: list[Article], cfg: Settings) -> _Cluster:
+def _meta(idx: list[int], arts: list[Article], cfg: Settings) -> _Cluster:
     groups = origin_groups(arts, cfg.near_dup_jaccard)
-    return _Cluster(arts, groups, independent_count(arts, groups), max(a.published_at for a in arts))
+    return _Cluster(idx, arts, groups, independent_count(arts, groups), max(a.published_at for a in arts))
 
 
 ImageFetcher = Callable[[str], str | None]
@@ -72,12 +75,33 @@ def _pick_image(refs: list[SourceRef], fetch: ImageFetcher | None, tries: int = 
     return None
 
 
+def _synthesize_coherent(llm: LLMProvider, c: _Cluster, cfg: Settings):
+    """Synthesize; if the model flags articles as unrelated, drop them (with their wire copies) and retry once.
+    Raises IncoherentEvent rather than publish a mix of stories as one event."""
+    for attempt in range(2):
+        idx = pick_representatives(c.articles, c.groups, cfg.max_articles_per_event)
+        arts = [c.articles[i] for i in idx]
+        synth = synthesize_event(llm, arts, [c.groups[i] for i in idx], cfg.timezone)
+        bad = set(synth.unrelated_article_ids)
+        if not bad:
+            return c, idx, synth
+        if attempt:
+            raise IncoherentEvent("still mixed after removing unrelated articles")
+        bad_groups = {g for a, g in zip(c.articles, c.groups) if a.id in bad}
+        keep = [k for k, g in enumerate(c.groups) if g not in bad_groups]
+        if not keep:
+            raise IncoherentEvent("no article left after removing unrelated ones")
+        log.info("event split: dropped %d unrelated articles", len(c.articles) - len(keep))
+        c = _meta([c.idx[k] for k in keep], [c.articles[k] for k in keep], cfg)
+    raise AssertionError("unreachable")
+
+
 def _build_event(
     llm: LLMProvider, c: _Cluster, cfg: Settings, share: bool, fetch_image: ImageFetcher | None = None
-) -> BriefingEvent:
-    idx = pick_representatives(c.articles, c.groups, cfg.max_articles_per_event)
+) -> tuple[BriefingEvent, list[int]]:
+    """Returns the event and the indices of the articles it kept."""
+    c, idx, synth = _synthesize_coherent(llm, c, cfg)
     arts = [c.articles[i] for i in idx]
-    synth = synthesize_event(llm, arts, [c.groups[i] for i in idx], cfg.timezone)
     refs = [
         SourceRef(
             article_id=a.id,
@@ -90,10 +114,16 @@ def _build_event(
         for a in arts
         if a.id in synth.source_article_ids
     ]
+    # [n] in the text = position in the source list the reader sees
+    pos = {r.article_id: n for n, r in enumerate(refs, start=1)}
+    synth = renumber_text(synth, lambda k: pos.get(arts[k - 1].id) if 1 <= k <= len(arts) else None)
+    # counts come from the articles actually shown, never from the model
+    shown = [i for i, a in zip(idx, arts) if a.id in pos]
+    shown_arts = [c.articles[i] for i in shown]
     ev = BriefingEvent(
         synthesis=synth,
         sources=refs,
-        independent_sources=c.independent,
+        independent_sources=independent_count(shown_arts, [c.groups[i] for i in shown]),
         image=_pick_image(refs, fetch_image),
     )
     if share:
@@ -101,7 +131,7 @@ def _build_event(
             ev.share = build_share_pack(llm, ev)
         except Exception as exc:  # sharing is optional, never fail the event
             log.warning("share pack failed: %s", exc)
-    return ev
+    return ev, c.idx
 
 
 def generate_briefing(
@@ -121,6 +151,7 @@ def generate_briefing(
     report = progress or (lambda stage, info: None)
     now = now or datetime.now(timezone.utc)
     since = now - timedelta(hours=hours)
+    all_topics = topics  # topic ranks are computed against every topic, not only the selected ones
     if topic_ids:
         topics = [t for t in topics if t.id in set(topic_ids)]
     if not topics:
@@ -137,10 +168,11 @@ def generate_briefing(
     report("embed", {"articles": len(arts)})
     ensure_embeddings(repo, embedder, arts)
     vecs = np.asarray([a.embedding for a in arts], dtype=np.float32)
-    tvecs = embedder.embed([topic_text(t) for t in topics], "query")
+    tvecs = embedder.embed([topic_text(t) for t in all_topics], "query")
     report("group", {"articles": len(arts)})
-    art_topics = assign_topics(arts, vecs, topics, tvecs, cfg.topic_threshold)
-    clusters = cluster_events(arts, vecs, cfg.event_threshold)
+    art_topics = assign_topics(arts, vecs, all_topics, tvecs, cfg.topic_threshold, cfg.topic_margin)
+    clusters = cluster_events(arts, vecs, effective_event_threshold(vecs, cfg.event_threshold))
+    cl_topics = [cluster_topics(idx, art_topics, cfg.topic_min_share) for idx in clusters]
 
     meta: dict[int, _Cluster] = {}
     plan: list[tuple[Topic, list[int]]] = []
@@ -148,39 +180,47 @@ def generate_briefing(
         if t.match_all:
             cands = list(range(len(clusters)))
         else:
-            cands = [c for c, idx in enumerate(clusters) if any(t.id in art_topics[i] for i in idx)]
+            cands = [c for c in range(len(clusters)) if t.id in cl_topics[c]]
         for c in cands:
             if c not in meta:
-                meta[c] = _meta([arts[i] for i in clusters[c]], cfg)
-        ranked = sorted(
-            cands, key=lambda c: (meta[c].independent, len(clusters[c]), meta[c].latest), reverse=True
-        )[: cfg.max_events_per_topic]
+                meta[c] = _meta(clusters[c], [arts[i] for i in clusters[c]], cfg)
+        ranked = sorted(cands, key=lambda c: (meta[c].independent, len(clusters[c]), meta[c].latest), reverse=True)
         plan.append((t, ranked))
 
-    total = len({c for _, ranked in plan for c in ranked})
-    built: dict[int, BriefingEvent | None] = {}  # an event can belong to several topics; synthesize once
+    # estimate for progress; dropped events may pull in a few more candidates
+    total = len({c for _, ranked in plan for c in ranked[: cfg.max_events_per_topic]})
+    # an event can belong to several topics; synthesize once. Value: (event, kept article indices)
+    built: dict[int, tuple[BriefingEvent, list[int]] | None] = {}
     errors: list[str] = []
     sections: list[BriefingSection] = []
     report("write", {"articles": len(arts), "done": 0, "total": total})
 
     for t, ranked in plan:
         events = []
-        for c in ranked:
+        # dropped (incoherent) events make room for the next candidates, within a bounded number of tries
+        for c in ranked[: cfg.max_events_per_topic * 2]:
+            if len(events) >= cfg.max_events_per_topic:
+                break
             if c not in built:
                 try:
                     built[c] = _build_event(llm, meta[c], cfg, cfg.social_sharing_enabled, fetch_image)
                 except SynthesisError as exc:
                     built[c] = None
                     errors.append(f"{t.name}: {arts[clusters[c][0]].title[:80]}: {exc}")
-                report("write", {"articles": len(arts), "done": len(built), "total": total})
-            if built[c]:
-                events.append(built[c])
+                report("write", {"articles": len(arts), "done": len(built), "total": max(total, len(built))})
+            if not built[c]:
+                continue
+            ev, kept = built[c]
+            # unrelated articles may have been removed: the topic must still hold for what is left
+            if t.match_all or t.id in cluster_topics(kept, art_topics, cfg.topic_min_share):
+                events.append(ev)
         events.sort(key=lambda e: (_IMPORTANCE[e.synthesis.importance], e.independent_sources), reverse=True)
         if events:
             sections.append(BriefingSection(topic_id=t.id, topic_name=t.name, events=events))
 
-    report("save", {"articles": len(arts), "done": len(built), "total": total})
-    used = {r.article_id: r for e in built.values() if e for r in e.sources}
+    report("save", {"articles": len(arts), "done": len(built), "total": max(total, len(built))})
+    done = [b[0] for b in built.values() if b]
+    used = {r.article_id: r for e in done for r in e.sources}
     local = now.astimezone(ZoneInfo(cfg.timezone))
     b = Briefing(
         id=uuid.uuid4().hex,
@@ -194,7 +234,7 @@ def generate_briefing(
         sections=sections,
         stats=BriefingStats(
             articles_count=len(used),
-            events_count=sum(1 for e in built.values() if e),
+            events_count=len(done),
             sources_count=len({r.source_name for r in used.values()}),
         ),
         errors=errors,

@@ -30,7 +30,12 @@ class MemRepo:
         self.arts = {a.id: a for a in arts}
         self.briefings = {}
         self.follows = {}
-        self.push = {}
+        self.push = {}  # sub id -> (user_id, sub)
+        self.prefs = {}
+        self.slots = set()
+        self.users = {}
+        self.sessions = {}
+        self.login_tokens = {}
 
     def upsert_articles(self, arts):
         new = [a for a in arts if a.id not in self.arts]
@@ -54,14 +59,14 @@ class MemRepo:
         return [{"id": b.id, "title": b.title, "created_at": b.created_at, "stats": b.stats.model_dump(), "type": b.type}
                 for b in sorted(self.briefings.values(), key=lambda b: b.created_at, reverse=True)[:limit]]
 
-    prefs = None
-    slots: set = set()
+    def save_push(self, sub, user_id="default"):
+        self.push[sub.id] = (user_id, sub)
 
-    def save_push(self, sub):
-        self.push[sub.id] = sub
+    def list_push(self, user_id=None):
+        return [s for u, s in self.push.values() if user_id is None or u == user_id]
 
-    def list_push(self):
-        return list(self.push.values())
+    def push_owner(self, sid):
+        return self.push[sid][0] if sid in self.push else None
 
     def delete_push(self, sid):
         return self.push.pop(sid, None) is not None
@@ -69,8 +74,9 @@ class MemRepo:
     def get_articles(self, ids):
         return [self.arts[i].model_copy() for i in ids if i in self.arts]
 
-    def list_follows(self):
-        return [f.model_copy(deep=True) for f in sorted(self.follows.values(), key=lambda f: f.created_at, reverse=True)]
+    def list_follows(self, user_id=None):
+        fs = [f for f in self.follows.values() if user_id is None or f.user_id == user_id]
+        return [f.model_copy(deep=True) for f in sorted(fs, key=lambda f: f.created_at, reverse=True)]
 
     def get_follow(self, fid):
         f = self.follows.get(fid)
@@ -82,19 +88,66 @@ class MemRepo:
     def delete_follow(self, fid):
         return self.follows.pop(fid, None) is not None
 
-    def get_preferences(self):
+    def get_preferences(self, user_id="default"):
         from app.models import Preferences
 
-        return self.prefs.model_copy(deep=True) if self.prefs else Preferences()
+        p = self.prefs.get(user_id)
+        return p.model_copy(deep=True) if p else Preferences()
 
-    def save_preferences(self, p):
-        self.prefs = p
+    def save_preferences(self, p, user_id="default"):
+        self.prefs[user_id] = p.model_copy(deep=True)
 
-    def claim_digest_slot(self, slot):
-        if slot in self.slots:
+    def preference_owners(self):
+        return list(self.prefs)
+
+    def claim_digest_slot(self, slot, user_id="default"):
+        if (user_id, slot) in self.slots:
             return False
-        self.slots = self.slots | {slot}
+        self.slots.add((user_id, slot))
         return True
+
+    # ---- accounts ----
+
+    def get_user(self, uid):
+        u = self.users.get(uid)
+        return u.model_copy(deep=True) if u else None
+
+    def get_user_by_email(self, email):
+        return next((u.model_copy(deep=True) for u in self.users.values() if u.email == email), None)
+
+    def save_user(self, u):
+        self.users[u.id] = u.model_copy(deep=True)
+
+    def delete_user(self, uid):
+        self.users.pop(uid, None)
+        self.sessions = {k: v for k, v in self.sessions.items() if v["user_id"] != uid}
+
+    def delete_user_data(self, uid):
+        self.prefs.pop(uid, None)
+        self.follows = {k: f for k, f in self.follows.items() if f.user_id != uid}
+        self.push = {k: v for k, v in self.push.items() if v[0] != uid}
+
+    def save_login_token(self, h, email, created_at, expires_at):
+        self.login_tokens[h] = {"_id": h, "email": email, "created_at": created_at, "expires_at": expires_at}
+
+    def pop_login_token(self, h):
+        return self.login_tokens.pop(h, None)
+
+    def login_tokens_since(self, email, since):
+        return [d["created_at"] for d in self.login_tokens.values() if d["email"] == email and d["created_at"] >= since]
+
+    def save_session(self, doc):
+        self.sessions[doc["_id"]] = dict(doc)
+
+    def get_session(self, h):
+        d = self.sessions.get(h)
+        return dict(d) if d else None
+
+    def update_session(self, h, fields):
+        self.sessions[h].update(fields)
+
+    def delete_session(self, h):
+        self.sessions.pop(h, None)
 
 
 def make_article(i, source, title, body, minutes=0):
@@ -124,4 +177,5 @@ def cfg():
         smtp_from="nima@test.gr",
         public_url="https://nima.test",
         follow_threshold=0.35,
+        auth_enabled=False,  # public_url is not localhost: accounts would be on in auto mode
     )

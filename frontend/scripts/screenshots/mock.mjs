@@ -350,7 +350,13 @@ export const preferences = {
   push: { follow_alerts: true, briefings: true },
 };
 
+export const me = {
+  auth_enabled: true,
+  user: { id: "u1", email: "reader@example.com", created_at: "2026-12-01T09:00:00Z", totp_enabled: true, recovery_codes_left: 8 },
+};
+
 export const config = {
+  auth_enabled: true,
   llm_model: "claude-sonnet-5-5",
   social_sharing_enabled: true,
   email_configured: true,

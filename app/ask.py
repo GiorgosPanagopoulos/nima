@@ -1,6 +1,7 @@
 """Search and question answering over ingested articles, with citations taken only from the DB."""
 
 import html
+import re
 from dataclasses import dataclass
 from datetime import datetime, timedelta, timezone
 from typing import Literal
@@ -10,6 +11,7 @@ import numpy as np
 from pydantic import BaseModel, Field, ValidationError
 
 from .briefing import ensure_embeddings
+from .cite import renumber
 from .cluster import independent_count, origin_groups
 from .config import Settings, settings
 from .embed import Embedder
@@ -18,6 +20,14 @@ from .models import Article
 from .text import fold
 
 _WORD_MIN = 4  # query words shorter than this are ignored for keyword matching
+# Question words and time phrases match almost every article; folded (no accents, lowercase)
+_STOP = set(
+    "εγινε γινεται εγιναν συμβαινει συνεβη αυτη αυτην αυτο αυτα αυτες αυτου αυτης αυτον εκεινη ποια ποιο ποιος ποιες "
+    "ποιοι ποιων γιατι ειναι ηταν εχει εχουν ειχε μπορει σχετικα σχετικο υπαρχει υπαρχουν νεοτερα νεα ειδησεις "
+    "ειδηση εξελιξεις εξελιξη σημερα χθες αυριο εβδομαδα εβδομαδας μηνα μηνας μερες ημερες τελευταια τελευταιες "
+    "τελευταιο ωρες πουθενα κατι οτιδηποτε παρακαλω μετα πριν μεταξυ οπως οσον αφορα αφορα "
+    "what happened about news this week today latest with from that have".split()
+)
 
 
 @dataclass
@@ -29,7 +39,7 @@ class Hit:
 
 def _query_terms(q: str) -> list[str]:
     # crude stem: drop the last 2 letters of long words so "Τουρκία" matches "τουρκικη"
-    words = [w for w in fold(q).split() if len(w) >= _WORD_MIN]
+    words = [w for w in re.findall(r"\w+", fold(q)) if len(w) >= _WORD_MIN and w not in _STOP]
     return list(dict.fromkeys(w[:-2] if len(w) > 6 else w for w in words))
 
 
@@ -44,7 +54,11 @@ def search(
     now: datetime | None = None,
     cfg: Settings = settings,
 ) -> list[Hit]:
-    """Hybrid ranking: e5 cosine + share of query terms found in title/body."""
+    """Hybrid ranking: e5 cosine + share of query terms found in title/body.
+
+    e5 query-passage cosines are compressed (unrelated ~0.78-0.82), so an absolute floor alone returns
+    noise. A hit must also either contain at least half of the query terms, or score `search_margin`
+    above the median article (only judged on 10+ articles, where the median means something)."""
     query = query.strip()
     if not query:
         return []
@@ -61,12 +75,16 @@ def search(
     sims = vecs @ qv
 
     terms = _query_terms(query)
+    median = float(np.median(sims)) if len(sims) >= 10 else None
     scored = []
     for a, s in zip(arts, sims):
         kw = 0.0
         if terms:
             text = fold(f"{a.title} {a.body[:2000]}")
             kw = sum(t in text for t in terms) / len(terms)
+        stands_out = median is None or float(s) - median >= cfg.search_margin
+        if not (kw >= 0.5 or stands_out):
+            continue
         score = float(s) + cfg.search_keyword_weight * kw
         if score >= cfg.search_min_score:
             scored.append(Hit(a, score))
@@ -132,6 +150,7 @@ Rules:
 - Articles with the same origin reproduce the same underlying text. They are not independent confirmation.
 - If sources disagree, say so in gaps and name them. Do not choose a version.
 - If the articles do not answer the question, set answerable to false, return no claims and explain in gaps.
+- Cite only through article_ids. Do not write article ids (a1, a2, ...) in text or gaps, and do not count articles or outlets.
 - Do not include URLs. Write in Greek, concise and neutral."""
 
 
@@ -159,13 +178,20 @@ def ground(draft: AnswerDraft, hits: list[Hit]) -> tuple[list[AnswerClaim], list
     """Map a1.. to numbered citations in order of first use; drop invented ids and uncited claims."""
     local = {f"a{i}": h for i, h in enumerate(hits, start=1)}
     order: dict[str, int] = {}
+
+    def number(k: int) -> int | None:  # aN written in prose -> [n], or None to drop the sentence
+        return order.setdefault(f"a{k}", len(order) + 1) if f"a{k}" in local else None
+
     claims = []
     for c in draft.claims:
         ids = [i for i in dict.fromkeys(c.article_ids) if i in local]
         if not ids:
             continue
         nums = [order.setdefault(i, len(order) + 1) for i in ids]
-        claims.append(AnswerClaim(text=c.text, kind=c.kind, citations=nums))
+        text = renumber(c.text, number)
+        if text:
+            claims.append(AnswerClaim(text=text, kind=c.kind, citations=nums))
+    draft.gaps = renumber(draft.gaps, number)
     used = [local[i] for i in order]
     cites = [
         Citation(
