@@ -1,5 +1,11 @@
 from app.compliance import (
-    IPTC_AI_SOURCE, SOCIAL_LABEL, ai_meta_html, email_compliance, label_post, make_unsub_token, read_unsub_token,
+    IPTC_AI_SOURCE,
+    SOCIAL_LABEL,
+    ai_meta_html,
+    email_compliance,
+    label_post,
+    make_unsub_token,
+    read_unsub_token,
 )
 from app.social import X_LIMIT, X_URL_LEN, SocialPosts
 
