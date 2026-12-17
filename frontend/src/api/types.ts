@@ -122,6 +122,7 @@ export interface SearchHit {
   published_at: string;
   snippet: string;
   score: number;
+  rerank_score: number | null;
   origin_group: number;
 }
 
@@ -138,6 +139,7 @@ export interface Answer {
   retrieved: number;
   period_hours: number;
   llm_model: string;
+  rerank_model: string | null;
 }
 
 export interface FollowedStory {

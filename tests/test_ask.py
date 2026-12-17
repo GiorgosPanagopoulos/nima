@@ -133,3 +133,101 @@ def test_api_ask_and_search(repo, qcfg, monkeypatch):
     assert body["citations"][0]["url"].startswith("https://")
 
     assert c.post("/api/v1/ask", json={"question": "x"}).status_code == 422
+
+
+# ---- Reranker (model mocked: huggingface.co isn't reachable in CI) ----
+
+class FakeReranker:
+    name = "fake-reranker"
+
+    def __init__(self, scores=None, fail=False):
+        self.scores, self.fail, self.calls = scores or {}, fail, []
+
+    def score(self, query, passages):
+        self.calls.append(len(passages))
+        if self.fail:
+            raise RuntimeError("boom")
+        # score by title (first line of the passage)
+        return [self.scores.get(p.split("\n", 1)[0], 0.0) for p in passages]
+
+
+def test_rerank_reorders_and_cuts_unrelated(repo, qcfg):
+    cfg = qcfg.model_copy(update={"rerank_min_score": 0.3, "rerank_candidates": 50})
+    rr = FakeReranker({"Διάβημα για τη NAVTEX": 0.95, "NAVTEX στο Αιγαίο": 0.6, "Πληθωρισμός": 0.01})
+    hits = search(repo, FakeEmbedder(), "NAVTEX Αιγαίο", now=NOW, cfg=cfg, reranker=rr)
+    assert [h.article.id for h in hits][0] == "id3"  # cross-encoder order wins
+    assert "id4" not in [h.article.id for h in hits]  # relevance cut
+    assert rr.calls == [4]  # all in-period candidates, gate not applied before reranking
+    assert all(h.rerank is not None and h.score == h.rerank and h.hybrid > 0 for h in hits)
+    g = {h.article.id: h.group for h in hits}
+    assert g["id1"] == g["id2"]
+
+
+def test_rerank_candidates_and_limit(repo, qcfg):
+    cfg = qcfg.model_copy(update={"rerank_min_score": 0.0, "rerank_candidates": 2})
+    rr = FakeReranker({"Πληθωρισμός": 0.9})
+    hits = search(repo, FakeEmbedder(), "NAVTEX Αιγαίο", now=NOW, limit=1, cfg=cfg, reranker=rr)
+    assert rr.calls == [2] and len(hits) == 1
+
+
+def test_rerank_failure_falls_back_to_hybrid(repo, qcfg):
+    plain = search(repo, FakeEmbedder(), "NAVTEX Αιγαίο", now=NOW, cfg=qcfg)
+    hits = search(repo, FakeEmbedder(), "NAVTEX Αιγαίο", now=NOW, cfg=qcfg, reranker=FakeReranker(fail=True))
+    assert [h.article.id for h in hits] == [h.article.id for h in plain]
+    assert all(h.rerank is None for h in hits)
+
+
+def test_answer_uses_reranked_hits_and_db_links(repo, qcfg):
+    rr = FakeReranker({"Διάβημα για τη NAVTEX": 0.9, "NAVTEX στο Αιγαίο": 0.5})
+    llm = FakeLLM({"answerable": True, "claims": [
+        {"text": "Διάβημα.", "kind": "fact", "article_ids": ["a1"]}], "gaps": ""})
+    ans = answer_question(repo, llm, FakeEmbedder(), "NAVTEX Αιγαίο", now=NOW, cfg=qcfg, reranker=rr)
+    assert ans.rerank_model == "fake-reranker"
+    assert ans.citations[0].article_id == "id3"
+    assert ans.citations[0].url == repo.arts["id3"].url
+    assert 'id="a1"' in llm.calls[0] and llm.calls[0].index("Διάβημα") < llm.calls[0].index("NAVTEX στο Αιγαίο")
+
+
+def test_answer_skips_llm_when_reranker_cuts_everything(repo, qcfg):
+    llm = FakeLLM({})
+    ans = answer_question(repo, llm, FakeEmbedder(), "NAVTEX Αιγαίο", now=NOW, cfg=qcfg, reranker=FakeReranker())
+    assert not ans.answerable and llm.calls == []
+
+
+def test_compare_rankings(repo, qcfg):
+    from app.ask import compare_rankings
+
+    cfg = qcfg.model_copy(update={"rerank_min_score": 0.3})
+    rows = compare_rankings(repo, FakeEmbedder(), FakeReranker({"Διάβημα για τη NAVTEX": 0.9}), "NAVTEX Αιγαίο",
+                            now=NOW, cfg=cfg)
+    assert rows[0].article.id == "id3" and rows[0].rerank_rank == 1
+    assert {r.article.id for r in rows if r.rerank_rank is None} == {"id1", "id2", "id4"}
+    assert next(r for r in rows if r.article.id == "id4").hybrid_ok is False
+
+
+def test_get_reranker_disabled_or_unloadable(cfg, monkeypatch):
+    from app import rerank
+
+    assert rerank.get_reranker(cfg.model_copy(update={"rerank_enabled": False})) is None
+
+    def broken(*a, **k):
+        raise OSError("offline, model not cached")
+
+    monkeypatch.setattr(rerank, "CrossEncoderReranker", broken)
+    monkeypatch.setattr(rerank, "_cache", {})
+    assert rerank.get_reranker(cfg.model_copy(update={"rerank_enabled": True, "rerank_model": "x/y"})) is None
+
+
+def test_api_search_with_reranker(repo, qcfg, monkeypatch):
+    from fastapi.testclient import TestClient
+
+    import app.api as api
+    import app.ask as ask
+
+    monkeypatch.setattr(api, "repo", lambda: repo)
+    monkeypatch.setattr(api, "embedder", FakeEmbedder)
+    monkeypatch.setattr(api, "reranker", lambda: FakeReranker({"Διάβημα για τη NAVTEX": 0.9}))
+    monkeypatch.setattr(ask.search, "__kwdefaults__", {**ask.search.__kwdefaults__, "cfg": qcfg, "now": NOW})
+    r = TestClient(api.app).get("/api/v1/search", params={"q": "NAVTEX Αιγαίο"})
+    assert r.status_code == 200
+    assert [(h["article_id"], h["rerank_score"]) for h in r.json()] == [("id3", 0.9)]
