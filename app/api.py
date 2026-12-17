@@ -18,6 +18,7 @@ from .compliance import AI_HEADER, read_unsub_token
 from .config import load_sources, load_topics, settings
 from .embed import E5Embedder
 from .ingest import run_ingest
+from .jobs import Job, JobRunner
 from .llm import make_provider
 from .mailer import EmailNotConfigured, build_message, smtp_sender
 from .models import Briefing, Preferences, PushSubscription
@@ -352,13 +353,39 @@ def check_follows_now():
     return _follow_job()
 
 
-@app.post("/api/v1/briefings/generate", status_code=201)
-def generate(req: GenerateRequest):
-    try:
-        b = generate_briefing(repo(), llm(), embedder(), load_topics(), hours=req.hours, topic_ids=req.topic_ids)
-    except ValueError as exc:
-        raise HTTPException(422, str(exc))
-    return {"id": b.id, "stats": b.stats, "errors": b.errors}
+@lru_cache
+def jobs() -> JobRunner:
+    return JobRunner()
+
+
+def _notify_ready(b: Briefing, user_id: str = LOCAL_USER) -> None:
+    n = b.stats.events_count
+    body = f"{n} γεγονότα · Σύνοψη ΤΝ" if n else "Δεν βρέθηκαν γεγονότα για την περίοδο."
+    broadcast(repo(), maybe_sender(settings), payload("Το briefing είναι έτοιμο", body, f"/briefings/{b.id}", tag="briefing-ready"),
+              user_id=user_id)  # only the requester's devices
+
+
+@app.post("/api/v1/briefings/generate", status_code=202, response_model=Job)
+def generate(req: GenerateRequest, uid: Uid):
+    """Starts generation in the background; poll GET /api/v1/jobs/{id}. Web Push on completion if configured."""
+    topics = load_topics()
+    if req.topic_ids and not {t.id for t in topics} & set(req.topic_ids):
+        raise HTTPException(422, "no topics selected")
+    r, model, emb = repo(), llm(), embedder()
+
+    def work(progress):
+        return generate_briefing(r, model, emb, topics, hours=req.hours, topic_ids=req.topic_ids,
+                                 cfg=settings, progress=progress)
+
+    return jobs().submit(work, on_done=lambda b: _notify_ready(b, uid))
+
+
+@app.get("/api/v1/jobs/{job_id}", response_model=Job)
+def get_job(job_id: str):
+    j = jobs().get(job_id)
+    if not j:
+        raise HTTPException(404, "job not found")
+    return j
 
 
 @app.get("/api/v1/search")

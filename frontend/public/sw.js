@@ -22,6 +22,7 @@ self.addEventListener("fetch", (e) => {
   if (req.method !== "GET") return;
   const url = new URL(req.url);
   if (url.origin !== self.location.origin) return; // article photos etc. go straight to the network
+  if (url.pathname.startsWith("/api/v1/jobs/")) return; // live progress, never cached
 
   // Briefings, topics, follows: network first, cached copy when offline
   if (PRIVATE.some((p) => url.pathname.startsWith(p))) return;

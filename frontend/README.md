@@ -23,7 +23,7 @@ Production: σέρβιρε το `dist/` και κάνε reverse proxy το `/api
 |---|---|
 | `/briefings` | `GET /briefings` |
 | `/briefings/:id` | `GET /briefings/{id}`, `POST .../share`, `GET .../html` (εκτύπωση) |
-| `/new` | `GET /topics`, `POST /briefings/generate` |
+| `/new` | `GET /topics`, `POST /briefings/generate`, `GET /jobs/{id}` (polled; add `?debug=1` to see pipeline stages) |
 | `/following` | `GET/POST/DELETE /follows`, `POST /follows/{id}/seen`, `POST /follows/check` |
 | `/topics` | `GET /topics`, `GET/PUT /preferences` |
 | `/notifications` | `GET/PUT /preferences`, `GET /config`, `POST /digest/run` |
