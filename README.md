@@ -71,11 +71,11 @@ It runs with the Claude API, or fully locally with Ollama or vLLM and local embe
 <td width="50%"><img src="docs/screenshots/mosaic.png" alt="Photo mosaic"/><br/><sub><b>Photo mosaic per topic.</b> Each tile jumps to its story.</sub></td>
 </tr>
 <tr>
-<td><img src="docs/screenshots/topics.png" alt="Topics"/><br/><sub><b>Topics.</b> Pick what Nima should look for. Saved automatically.</sub></td>
+<td><img src="docs/screenshots/topics.png" alt="Topics"/><br/><sub><b>Settings · Topics.</b> Pick what Nima should look for. Saved automatically.</sub></td>
 <td><img src="docs/screenshots/following.png" alt="Following"/><br/><sub><b>Following.</b> New developments on stories you follow, as a timeline.</sub></td>
 </tr>
 <tr>
-<td><img src="docs/screenshots/notifications.png" alt="Notifications"/><br/><sub><b>Notifications.</b> Email schedule, recipients, topics, follow alerts.</sub></td>
+<td><img src="docs/screenshots/notifications.png" alt="Notifications"/><br/><sub><b>Settings · Notifications.</b> Push, email schedule, recipients, follow alerts.</sub></td>
 <td><img src="docs/screenshots/light.png" alt="Light theme"/><br/><sub><b>Light theme.</b></sub></td>
 </tr>
 <tr>

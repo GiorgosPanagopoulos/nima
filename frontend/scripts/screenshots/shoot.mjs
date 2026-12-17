@@ -96,9 +96,9 @@ try {
   await shoot("briefing.png", { path: B });
   await shoot("event.png", { path: B, scrollTo: "sec-greek-turkish", offset: -24 });
   await shoot("mosaic.png", { path: B, scrollTo: "sec-general", offset: -24 });
-  await shoot("topics.png", { path: "/topics" });
+  await shoot("topics.png", { path: "/settings/topics" });
   await shoot("following.png", { path: "/following" });
-  await shoot("notifications.png", { path: "/notifications" });
+  await shoot("notifications.png", { path: "/settings/notifications" });
   await shoot("light.png", { path: B, theme: "light" });
   await shoot("light-event.png", { path: B, theme: "light", scrollTo: "sec-greek-turkish", offset: -24 });
   await shoot("mobile-briefing.png", { path: B, mobile: true });
