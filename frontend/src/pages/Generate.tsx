@@ -1,7 +1,10 @@
 import { useEffect, useState } from "react";
 import { Link, useNavigate } from "react-router";
 import { api } from "../api/client";
+import type { BriefingJob, JobStage } from "../api/types";
 import { ErrorBox, Loading } from "../components/Status";
+import { dismissJob, friendlyError, friendlyStatus, startJob, useBriefingJob } from "../lib/briefingJob";
+import { isDebug } from "../lib/debug";
 import { TopicIcon } from "../lib/icons";
 import { useAsync } from "../lib/useAsync";
 import Page, { Title } from "./Page";
@@ -12,15 +15,37 @@ const PERIODS = [
   { h: 48, label: "48 ώρες" },
   { h: 168, label: "Εβδομάδα" },
 ];
-const STAGES = ["Συλλογή άρθρων", "Embeddings", "Ομαδοποίηση γεγονότων", "Σύνθεση με AI", "Έλεγχος παραπομπών"];
+// Technical pipeline stages, shown only in debug mode (?debug=1)
+const STAGES: [JobStage, string][] = [
+  ["collect", "Συλλογή άρθρων"],
+  ["embed", "Embeddings"],
+  ["group", "Θεματικές & ομαδοποίηση γεγονότων"],
+  ["write", "Σύνθεση με AI"],
+  ["save", "Αποθήκευση"],
+];
 
 export default function Generate() {
   const nav = useNavigate();
   const data = useAsync(() => Promise.all([api.topics(), api.preferences()]), []);
   const [hours, setHours] = useState(24);
   const [selected, setSelected] = useState<Set<string>>();
-  const [running, setRunning] = useState(false);
+  const [starting, setStarting] = useState(false);
   const [error, setError] = useState<Error>();
+  const { job, finished, lost } = useBriefingJob();
+  const debug = isDebug();
+  const running = starting || !!job;
+
+  // The job ended while this page is open: open the briefing, or show what went wrong
+  useEffect(() => {
+    if (lost) {
+      dismissJob();
+      setError(new Error("Η δημιουργία διακόπηκε. Δοκίμασε ξανά."));
+    }
+    if (!finished) return;
+    dismissJob();
+    if (finished.status === "done" && finished.briefing_id) nav(`/briefings/${finished.briefing_id}`);
+    else setError(new Error(debug ? (finished.error ?? "unknown error") : friendlyError(finished.error)));
+  }, [finished, lost, nav, debug]);
 
   // Default selection: the topics the user follows
   useEffect(() => {
@@ -38,14 +63,14 @@ export default function Generate() {
 
   const submit = async (e: React.FormEvent) => {
     e.preventDefault();
-    setRunning(true);
+    setStarting(true);
     setError(undefined);
     try {
-      const r = await api.generate(hours, [...sel]);
-      nav(`/briefings/${r.id}`);
+      startJob(await api.generate(hours, [...sel]));
     } catch (err) {
       setError(err as Error);
-      setRunning(false);
+    } finally {
+      setStarting(false);
     }
   };
 
@@ -120,7 +145,7 @@ export default function Generate() {
         </form>
 
         <aside className="flex min-w-0 flex-[2_1_320px] flex-col gap-4">
-          {running && <Progress />}
+          {job && <Progress job={job} debug={debug} />}
           <Recent />
         </aside>
       </div>
@@ -128,37 +153,51 @@ export default function Generate() {
   );
 }
 
-// Generation is one synchronous request: show the pipeline stages as an animated sequence plus elapsed time.
-function Progress() {
-  const [sec, setSec] = useState(0);
-  useEffect(() => {
-    const t = setInterval(() => setSec((s) => s + 1), 1000);
-    return () => clearInterval(t);
-  }, []);
-  const active = Math.min(STAGES.length - 1, Math.floor(sec / 4));
+function Progress({ job, debug }: { job: BriefingJob; debug: boolean }) {
+  const { title, detail } = friendlyStatus(job);
   return (
     <section className="card rise relative overflow-hidden p-5" aria-live="polite">
-      <div className="absolute inset-x-0 top-0 h-0.5 overflow-hidden bg-chip">
-        <div className="h-full w-1/4 animate-[nima-scan_1.6s_ease-in-out_infinite] bg-gradient-to-r from-transparent via-gold to-transparent" />
+      <div className="mb-3 flex items-baseline justify-between gap-3">
+        <h2 className="m-0 text-base font-semibold text-ink-strong">{title}</h2>
+        <span className="font-mono text-sm text-gold tabular-nums">{job.percent}%</span>
       </div>
-      <div className="mb-4 flex items-center justify-between">
-        <h2 className="m-0 text-base font-semibold text-ink-strong">Σε εξέλιξη</h2>
-        <span className="font-mono text-sm text-gold tabular-nums">{String(Math.floor(sec / 60)).padStart(2, "0")}:{String(sec % 60).padStart(2, "0")}</span>
+      <div className="h-2 overflow-hidden rounded-full bg-chip" role="progressbar" aria-valuemin={0} aria-valuemax={100} aria-valuenow={job.percent} aria-label="Πρόοδος">
+        <div className="relative h-full overflow-hidden rounded-full bg-gold transition-[width] duration-700 ease-out" style={{ width: `${Math.max(job.percent, 3)}%` }}>
+          <div className="absolute inset-0 w-1/3 animate-[nima-scan_1.6s_ease-in-out_infinite] bg-gradient-to-r from-transparent via-white/40 to-transparent" />
+        </div>
       </div>
-      <ol className="m-0 flex list-none flex-col gap-3 p-0 text-sm">
-        {STAGES.map((s, i) => (
-          <li key={s} className={`flex items-center gap-3 transition-colors duration-500 ${i < active ? "text-ink-soft" : i === active ? "font-semibold text-ink" : "text-ink-muted/60"}`}>
-            <span className={`flex size-5 items-center justify-center rounded-full border-2 transition-all duration-500 ${
-              i < active ? "border-ok bg-ok" : i === active ? "animate-spin border-line-strong border-t-gold" : "border-line-strong"
-            }`}>
-              {i < active && <svg viewBox="0 0 24 24" className="size-3 text-white" fill="none" stroke="currentColor" strokeWidth={3} aria-hidden><path d="M5 12l5 5 9-10" /></svg>}
-            </span>
-            {s}
+      {detail && <p className="mb-0 mt-2 text-sm text-ink-soft">{detail}</p>}
+      <p className="mb-0 mt-4 text-xs text-ink-muted">Μπορείς να φύγεις από τη σελίδα. Θα σε ειδοποιήσουμε μόλις είναι έτοιμο.</p>
+      {debug && <DebugStages job={job} />}
+    </section>
+  );
+}
+
+function DebugStages({ job }: { job: BriefingJob }) {
+  const [now, setNow] = useState(() => Date.now());
+  useEffect(() => {
+    const t = setInterval(() => setNow(Date.now()), 1000);
+    return () => clearInterval(t);
+  }, []);
+  const sec = Math.max(0, Math.round(now / 1000 - (job.started_at ?? job.created_at)));
+  const active = STAGES.findIndex(([k]) => k === job.stage);
+  return (
+    <div className="mt-4 border-t border-line pt-4">
+      <div className="tech-label mb-3 flex justify-between">
+        <span>Debug · {job.status}</span>
+        <span className="tabular-nums">{String(Math.floor(sec / 60)).padStart(2, "0")}:{String(sec % 60).padStart(2, "0")}</span>
+      </div>
+      <ol className="m-0 flex list-none flex-col gap-2 p-0 font-mono text-xs">
+        {STAGES.map(([k, label], i) => (
+          <li key={k} className={i < active ? "text-ink-soft" : i === active ? "font-semibold text-gold" : "text-ink-muted/60"}>
+            {i < active ? "✓" : i === active ? "›" : "·"} {label}
+            {k === "embed" && job.articles > 0 && ` · ${job.articles} άρθρα`}
+            {k === "write" && job.events_total > 0 && ` · ${job.events_done}/${job.events_total} γεγονότα`}
           </li>
         ))}
       </ol>
-      <p className="mb-0 mt-4 text-xs text-ink-muted">Ενδεικτικά στάδια. Μία κλήση LLM ανά γεγονός, με τοπικό μοντέλο μπορεί να πάρει λίγα λεπτά.</p>
-    </section>
+      <div className="mt-2 font-mono text-[11px] text-ink-muted">job {job.id}</div>
+    </div>
   );
 }
 
