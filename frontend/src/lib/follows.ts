@@ -8,8 +8,11 @@ const subs = new Set<() => void>();
 const emit = () => subs.forEach((f) => f());
 const set = (s: FollowedStory[]) => { state = s; emit(); };
 
+let inflight: Promise<void> | undefined;
+
 export function refreshFollows() {
-  return api.follows().then(set).catch(() => undefined);
+  inflight ??= api.follows().then(set).catch(() => undefined).finally(() => { inflight = undefined; });
+  return inflight;
 }
 
 export function useFollows() {

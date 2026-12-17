@@ -6,6 +6,7 @@ import PushCard from "../components/PushCard";
 import { useAuth } from "../lib/auth";
 import { ErrorBox, Loading, SaveBadge, Toggle } from "../components/Status";
 import { TopicIcon } from "../lib/icons";
+import { DEV, useConfig } from "../lib/config";
 import { useAsync } from "../lib/useAsync";
 import { usePrefs } from "../lib/usePrefs";
 import Page, { Title } from "./Page";
@@ -13,7 +14,7 @@ import Page, { Title } from "./Page";
 const EMAIL_RE = /^[^@\s<>,;]+@[^@\s<>,;]+\.[^@\s<>,;]+$/;
 
 export default function Notifications() {
-  const cfg = useAsync(() => api.config(), []);
+  const cfg = useConfig();
   const topics = useAsync(() => api.topics(), []);
   const { prefs, error, save, update } = usePrefs();
   const { user } = useAuth();
@@ -48,6 +49,12 @@ export default function Notifications() {
   };
 
   const smtpOk = cfg.data?.email_configured;
+  const pushOk = cfg.data?.push_configured;
+  const emailReady = !!smtpOk && e.recipients.length > 0;
+  // Scheduled briefings can go out by email or push; "send now" needs a working channel.
+  const canDeliver = !!smtpOk || !!pushOk;
+  const canSendNow = emailReady || !!pushOk;
+  const sendNowHint = !smtpOk ? "Δεν υπάρχει ρυθμισμένο email ή push." : "Πρόσθεσε πρώτα παραλήπτη.";
 
   return (
     <Page>
@@ -64,14 +71,14 @@ export default function Notifications() {
 
       {cfg.data && !smtpOk && (
         <div className="fade-in rounded-lg border border-warn-line bg-warn-bg px-4 py-3 text-sm text-warn">
-          Το SMTP δεν έχει ρυθμιστεί. Συμπλήρωσε τα <code>SMTP_*</code> στο <code>.env</code> του backend για να φεύγουν emails.
-          Οι ρυθμίσεις εδώ αποθηκεύονται κανονικά.
+          Η αποστολή email δεν έχει ρυθμιστεί στον server, οπότε οι επιλογές email είναι ανενεργές.
+          {DEV && <> Συμπλήρωσε τα <code>SMTP_*</code> στο <code>.env</code> του backend.</>}
         </div>
       )}
 
       <section className="card rise flex flex-col gap-5 p-6" style={{ "--i": 2 } as React.CSSProperties}>
         <Row title="Προγραμματισμένο briefing" hint="Στις ώρες που ορίζεις, το Nima συλλέγει άρθρα, φτιάχνει briefing και το στέλνει με email ή ειδοποίηση.">
-          <Toggle checked={e.enabled} onChange={(v) => set({ enabled: v })} label="Προγραμματισμένο email" />
+          <Toggle checked={e.enabled} onChange={(v) => set({ enabled: v })} label="Προγραμματισμένο email" disabled={!canDeliver} />
         </Row>
 
         {user ? (
@@ -124,7 +131,8 @@ export default function Notifications() {
           </div>
           {cfg.data && !cfg.data.scheduler_enabled && (
             <span className="text-xs text-ink-muted">
-              Για αυτόματη αποστολή τρέξε το backend με <code>SCHEDULER_ENABLED=true</code> ή <code>python -m app.cli scheduler</code>.
+              Η αυτόματη αποστολή δεν είναι ενεργή στον server.
+              {DEV && <> Τρέξε το backend με <code>SCHEDULER_ENABLED=true</code> ή <code>python -m app.cli scheduler</code>.</>}
             </span>
           )}
         </div>
@@ -142,8 +150,11 @@ export default function Notifications() {
         </div>
 
         <div className="flex flex-col gap-3">
-          <Row title="Θεματικές του email" hint={custom ? "Ξεχωριστή επιλογή για τα emails." : "Ίδιες με τις θεματικές που ακολουθείς."}>
-            <Toggle checked={custom} onChange={(v) => set({ topic_ids: v ? [...prefs.topic_ids] : null })} label="Ξεχωριστές θεματικές για email" />
+          <Row
+            title="Διαφορετικές θεματικές στο email"
+            hint={custom ? "Ενεργό: διάλεξε παρακάτω ποιες θεματικές θα έχει το email." : "Ανενεργό: το email έχει τις θεματικές που ακολουθείς, όπως φαίνονται παρακάτω."}
+          >
+            <Toggle checked={custom} onChange={(v) => set({ topic_ids: v ? [...prefs.topic_ids] : null })} label="Διαφορετικές θεματικές στο email" />
           </Row>
           <div className="flex flex-wrap gap-2">
             {topics.data?.filter((t) => custom || emailTopics.has(t.id)).map((t) => {
@@ -161,21 +172,22 @@ export default function Notifications() {
                 </button>
               );
             })}
-            {!custom && <Link to="/topics" className="self-center text-sm">Αλλαγή θεματικών →</Link>}
+            {!custom && <Link to="/settings/topics" className="self-center text-sm">Αλλαγή θεματικών →</Link>}
           </div>
         </div>
 
         <div className="flex flex-wrap items-center gap-3 border-t border-line pt-4">
-          <button className="btn-primary" onClick={runNow} disabled={run.busy || !(smtpOk || cfg.data?.push_configured) || save === "saving"}>
+          <button className="btn-primary" onClick={runNow} disabled={run.busy || !canSendNow || save === "saving"}>
             {run.busy ? "Δημιουργία και αποστολή…" : "Αποστολή briefing τώρα"}
           </button>
+          {!canSendNow && cfg.data && <span className="text-sm text-ink-muted">{sendNowHint}</span>}
           {run.msg && <span className={`fade-in text-sm ${run.ok ? "text-fact" : "text-ink-soft"}`}>{run.msg}</span>}
         </div>
       </section>
 
       <section className="card rise flex flex-col gap-4 p-6" style={{ "--i": 3 } as React.CSSProperties}>
         <Row title="Email για νέες εξελίξεις σε ειδήσεις που παρακολουθείς" hint="Στέλνεται όταν βρεθούν νέα άρθρα για ειδήσεις με «Παρακολούθηση».">
-          <Toggle checked={e.follow_alerts} onChange={(v) => set({ follow_alerts: v })} label="Email για παρακολουθούμενες ειδήσεις" />
+          <Toggle checked={!!smtpOk && e.follow_alerts} onChange={(v) => set({ follow_alerts: v })} label="Email για παρακολουθούμενες ειδήσεις" disabled={!smtpOk} />
         </Row>
         <Link to="/following" className="text-sm">Ειδήσεις που παρακολουθώ →</Link>
       </section>

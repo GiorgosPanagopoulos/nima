@@ -4,9 +4,9 @@ import { Icon } from "../lib/icons";
 
 const KEY = "nima.welcomed";
 const STEPS = [
-  { to: "/topics", icon: "topics", title: "Διάλεξε θεματικές", text: "Γενικά, Ελλάδα, Οικονομία, Άμυνα, Αθλητικά και άλλα." },
+  { to: "/settings/topics", icon: "topics", title: "Διάλεξε θεματικές", text: "Γενικά, Ελλάδα, Οικονομία, Άμυνα, Αθλητικά και άλλα." },
   { to: "/new", icon: "new", title: "Φτιάξε briefing", text: "Το Nima διαβάζει τις πηγές και γράφει σύνοψη με links." },
-  { to: "/notifications", icon: "bell", title: "Λάβε το στο email", text: "Κάθε πρωί ή όποτε θέλεις, και για ειδήσεις που παρακολουθείς." },
+  { to: "/settings/notifications", icon: "bell", title: "Λάβε το στο email", text: "Κάθε πρωί ή όποτε θέλεις, και για ειδήσεις που παρακολουθείς." },
 ];
 
 export default function Welcome() {

@@ -2,7 +2,6 @@ import { Navigate, Outlet, Route, Routes } from "react-router";
 import Layout from "./components/Layout";
 import { Loading } from "./components/Status";
 import { useAuth } from "./lib/auth";
-import Account from "./pages/Account";
 import AiTransparency from "./pages/AiTransparency";
 import Ask from "./pages/Ask";
 import BriefingDetail from "./pages/BriefingDetail";
@@ -11,9 +10,7 @@ import Following from "./pages/Following";
 import Generate from "./pages/Generate";
 import { Login, LoginVerify } from "./pages/Login";
 import NotFound from "./pages/NotFound";
-import Notifications from "./pages/Notifications";
-import Sources from "./pages/Sources";
-import Topics from "./pages/Topics";
+import Settings from "./pages/Settings";
 
 /** With accounts on, everything but the login link page needs a session. */
 function RequireAuth() {
@@ -33,12 +30,14 @@ export default function App() {
           <Route path="briefings/:id" element={<BriefingDetail />} />
           <Route path="ask" element={<Ask />} />
           <Route path="new" element={<Generate />} />
-          <Route path="sources" element={<Sources />} />
-          <Route path="topics" element={<Topics />} />
+          <Route path="settings" element={<Navigate to="/settings/topics" replace />} />
+          <Route path="settings/:tab" element={<Settings />} />
+          <Route path="topics" element={<Navigate to="/settings/topics" replace />} />
+          <Route path="sources" element={<Navigate to="/settings/sources" replace />} />
+          <Route path="notifications" element={<Navigate to="/settings/notifications" replace />} />
           <Route path="ai" element={<AiTransparency />} />
           <Route path="following" element={<Following />} />
-          <Route path="notifications" element={<Notifications />} />
-          <Route path="account" element={<Account />} />
+          <Route path="account" element={<Navigate to="/settings/account" replace />} />
           <Route path="*" element={<NotFound />} />
         </Route>
       </Route>
