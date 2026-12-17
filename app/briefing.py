@@ -8,6 +8,7 @@ from zoneinfo import ZoneInfo
 import numpy as np
 
 from .cluster import (
+    home_or_world,
     topic_evidence,
     cluster_events,
     cluster_topics,
@@ -148,6 +149,7 @@ def generate_briefing(
     fetch_image: ImageFetcher | None = None,
     progress: Progress | None = None,
     source_topics: dict[str, list[str]] | None = None,
+    langs: dict[str, str] | None = None,
 ) -> Briefing:
     report = progress or (lambda stage, info: None)
     now = now or datetime.now(timezone.utc)
@@ -175,13 +177,17 @@ def generate_briefing(
         from .config import load_sources
 
         source_topics = {s.id: s.topics for s in load_sources() if s.topics}
-    art_topics, tsims = topic_evidence(
+    if langs is None:
+        from .config import load_sources
+
+        langs = {s.id: s.lang for s in load_sources()}
+    art_topics, _ = topic_evidence(
         arts, vecs, all_topics, tvecs, cfg.topic_threshold, cfg.topic_margin, cfg.topic_gap, source_topics
     )
-    tids = [t.id for t in all_topics]
+    fallback = home_or_world(art_topics, [langs.get(a.source_id, "el") == "el" for a in arts], *cfg.topic_fallback)
 
     def event_topics(idx: list[int]) -> set[str]:
-        return cluster_topics(idx, art_topics, cfg.topic_min_share, sims=tsims, topic_ids=tids, fallback=cfg.topic_fallback)
+        return cluster_topics(idx, art_topics, cfg.topic_min_share, fallback=fallback)
 
     clusters = cluster_events(
         arts, vecs, effective_event_threshold(vecs, cfg.event_threshold),

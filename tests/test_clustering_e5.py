@@ -323,17 +323,29 @@ def test_event_voting_weights():
     assert cluster_topics([0, 1], [["sports"], []], 0.5) == {"sports"}  # plain lists still work
 
 
-def test_fallback_between_greece_and_international():
-    ids = ["general", "greece", "international", "health"]
-    sims = np.array([
-        [0.80, 0.83, 0.81, 0.82],  # café explosion in Athens: closer to greece
-        [0.80, 0.84, 0.82, 0.83],
-        [0.80, 0.80, 0.83, 0.79],  # trial in New York: closer to international
-        [0.80, 0.81, 0.84, 0.80],
-        [0.80, 0.85, 0.80, 0.80],
-    ])
-    ev = [{"health": 0.4}, {}, {}, {}, {}]
-    kw = dict(sims=sims, topic_ids=ids, fallback=["greece", "international"])
-    assert cluster_topics([0, 1], ev, 0.5, **kw) == {"greece"}
-    assert cluster_topics([2, 3], ev, 0.5, **kw) == {"international"}
-    assert cluster_topics([4], ev, 0.5, **kw) == set()  # single articles stay only in Γενικά
+def test_fallback_home_or_world_by_rule():
+    from app.cluster import home_or_world
+
+    ev = [
+        {}, {"health": 0.4}, {},                 # 0-2: café explosion in Athens, Greek outlets
+        {"international": 0.4}, {}, {},         # 3-5: trial in New York, one foreign keyword
+        {}, {},                                  # 6-7: English feed, no topic
+        {},                                      # 8: single article
+    ]
+    greek = [True] * 6 + [False, False, True]
+    fb = home_or_world(ev, greek)
+    assert cluster_topics([0, 1, 2], ev, 0.5, fallback=fb) == {"greece"}
+    assert cluster_topics([3, 4, 5], ev, 0.5, fallback=fb) == {"international"}
+    assert cluster_topics([6, 7], ev, 0.5, fallback=fb) == {"international"}
+    assert cluster_topics([8], ev, 0.5, fallback=fb) == set()  # single articles stay only in Γενικά
+
+
+def test_greek_localities_are_greece():
+    from app.cluster import _kw_pattern
+    from app.config import load_topics
+    from app.text import fold
+
+    pats = [_kw_pattern(k) for t in load_topics() if t.id == "greece" for k in t.keywords]
+    assert any(p.search(fold("Νέος Κόσμος: Φωτιά τα ξημερώματα σε καφετέρια")) for p in pats)
+    assert any(p.search(fold("Σύλληψη στην Πάτρα")) for p in pats)
+    assert not any(p.search(fold("Ροδόσταμο και ροδάκινα")) for p in pats)

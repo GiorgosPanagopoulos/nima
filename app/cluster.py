@@ -1,4 +1,5 @@
 import re
+from collections.abc import Callable
 from datetime import timedelta
 
 import numpy as np
@@ -91,20 +92,11 @@ def cluster_topics(
     idx: list[int],
     evidence: list,
     min_share: float = 0.5,
-    *,
-    sims: np.ndarray | None = None,
-    topic_ids: list[str] | None = None,
-    fallback: list[str] | tuple = (),
-    fallback_min: int = 2,
+    fallback: Callable[[list[int]], str | None] | None = None,
 ) -> set[str]:
     """Topics of an event: evidence summed over its articles must reach `min_share` of the article
-    count (title hit = 1, body = 0.75, weak = 0.5), so one stray article or weak hints don't pull
-    the event into a section.
-
-    An event of at least `fallback_min` articles that ends with no topic goes to the closest of the
-    `fallback` topics (e.g. Ελλάδα vs Διεθνή) by mean embedding over its articles: a choice between two
-    broad topics is reliable even where a pick among twenty is not.
-    """
+    count (title hit = 1, body = 0.75, weak = 0.4), so one stray article or weak hints don't pull
+    the event into a section. An event left with no topic gets `fallback(idx)`, if any."""
     if not idx:
         return set()
     score: dict[str, float] = {}
@@ -113,12 +105,30 @@ def cluster_topics(
         for t, w in (e.items() if isinstance(e, dict) else ((t, W_STRONG) for t in e)):
             score[t] = score.get(t, 0.0) + w
     out = {t for t, s in score.items() if s / len(idx) >= min_share}
-    if not out and fallback and sims is not None and topic_ids and len(idx) >= fallback_min:
-        cols = [topic_ids.index(t) for t in fallback if t in topic_ids]
-        if cols:
-            mean = sims[idx][:, cols].mean(axis=0)
-            out = {topic_ids[cols[int(np.argmax(mean))]]}
+    if not out and fallback and (t := fallback(idx)):
+        out = {t}
     return out
+
+
+def home_or_world(
+    evidence: list, greek: list[bool], home: str = "greece", world: str = "international", min_articles: int = 2
+) -> Callable[[list[int]], str | None]:
+    """Fallback for events with no topic, by rule (the embedding centroid picked the wrong side for
+    Athens crime stories). Διεθνή only with a foreign signal in at least a third of the articles:
+    any evidence for `world` (foreign place/person keyword, world feed) or a non-Greek feed.
+    Otherwise Ελλάδα if most articles come from Greek outlets. Single articles get nothing."""
+
+    def pick(idx: list[int]) -> str | None:
+        if len(idx) < min_articles:
+            return None
+        foreign = sum(1 for i in idx if world in evidence[i] or not greek[i])
+        if foreign * 3 >= len(idx):
+            return world
+        if sum(1 for i in idx if greek[i]) * 2 > len(idx):
+            return home
+        return None
+
+    return pick
 
 
 def effective_event_threshold(vecs: np.ndarray, base: float, k: float = 2.5, cap: float = 0.93) -> float:
