@@ -202,6 +202,37 @@ def cmd_scheduler(_):
     Scheduler(lambda: job, repo, settings, follow_job=follow_job).run_forever()
 
 
+def cmd_rerank_eval(args):
+    """Hybrid vs cross-encoder ranking for one question, without calling the LLM."""
+    from .ask import compare_rankings
+    from .embed import E5Embedder
+    from .repo import MongoRepo
+    from .rerank import CrossEncoderReranker
+
+    cfg = settings.model_copy(update={k: v for k, v in {
+        "rerank_candidates": args.candidates, "rerank_min_score": args.min_score}.items() if v is not None})
+    rows = compare_rankings(
+        MongoRepo(cfg.mongo_uri, cfg.mongo_db), E5Embedder(cfg.embedding_model),
+        CrossEncoderReranker(args.model or cfg.rerank_model), args.question, hours=args.hours, cfg=cfg,
+    )
+    if not rows:
+        print("no articles")
+        return
+    k = cfg.ask_top_k
+    print(f"{len(rows)} candidates, top {k} go to the LLM, cut at rerank {cfg.rerank_min_score}\n")
+    print(f"{'new':>4} {'old':>4} {'rerank':>7} {'hybrid':>7}  source          title")
+    for r in rows:
+        new = f"{r.rerank_rank}" if r.rerank_rank else "cut"
+        old = f"{r.hybrid_rank}" + ("" if r.hybrid_ok else "x")
+        mark = "*" if r.rerank_rank and r.rerank_rank <= k else " "
+        print(f"{new:>4} {old:>4} {r.rerank:7.3f} {r.hybrid:7.3f} {mark}{r.article.source_name[:14]:<15} {r.article.title[:90]}")
+    before = {r.article.id for r in sorted((r for r in rows if r.hybrid_ok), key=lambda r: r.hybrid_rank)[:k]}
+    after = {r.article.id for r in rows if r.rerank_rank and r.rerank_rank <= k}
+    print(f"\ntop {k}: kept {len(before & after)}, dropped {len(before - after)}, new {len(after - before)}"
+          f"; hybrid returned {sum(r.hybrid_ok for r in rows)}, reranker keeps {sum(1 for r in rows if r.rerank_rank)}")
+    print("old: hybrid rank, x = would be hidden by the hybrid gate; * = sent to the LLM")
+
+
 def cmd_vapid_keys(_):
     """Print a new VAPID key pair for Web Push; paste into .env."""
     from .push import generate_vapid_keys
@@ -225,6 +256,13 @@ def main():
     i.add_argument("--hours", type=int, default=24)
     i.add_argument("--top", type=int, default=20)
     i.set_defaults(fn=cmd_inspect)
+    r = sub.add_parser("rerank-eval", help="compare hybrid and cross-encoder ranking for a question")
+    r.add_argument("question")
+    r.add_argument("--hours", type=int, default=168)
+    r.add_argument("--candidates", type=int)
+    r.add_argument("--min-score", type=float)
+    r.add_argument("--model", help="reranker model (default RERANK_MODEL)")
+    r.set_defaults(fn=cmd_rerank_eval)
     sub.add_parser("digest").set_defaults(fn=cmd_digest)
     sub.add_parser("scheduler").set_defaults(fn=cmd_scheduler)
     sub.add_parser("vapid-keys").set_defaults(fn=cmd_vapid_keys)

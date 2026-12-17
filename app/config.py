@@ -47,6 +47,11 @@ class Settings(BaseSettings):
     search_margin: float = 0.03  # without keyword support, a hit must beat the median article by this much
     search_keyword_weight: float = 0.15
     ask_top_k: int = 12
+    # Local cross-encoder over the hybrid top candidates (python -m app.cli rerank-eval to compare)
+    rerank_enabled: bool = False
+    rerank_model: str = "BAAI/bge-reranker-v2-m3"
+    rerank_candidates: int = 50
+    rerank_min_score: float = 0.2  # sigmoid relevance; below this a hit is dropped as unrelated
 
     # Off for local/offline deployments
     social_sharing_enabled: bool = True
