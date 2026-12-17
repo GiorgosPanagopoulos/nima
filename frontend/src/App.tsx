@@ -7,9 +7,7 @@ import BriefingsList from "./pages/BriefingsList";
 import Following from "./pages/Following";
 import Generate from "./pages/Generate";
 import NotFound from "./pages/NotFound";
-import Notifications from "./pages/Notifications";
-import Sources from "./pages/Sources";
-import Topics from "./pages/Topics";
+import Settings from "./pages/Settings";
 
 export default function App() {
   return (
@@ -20,11 +18,13 @@ export default function App() {
         <Route path="briefings/:id" element={<BriefingDetail />} />
         <Route path="ask" element={<Ask />} />
         <Route path="new" element={<Generate />} />
-        <Route path="sources" element={<Sources />} />
-        <Route path="topics" element={<Topics />} />
+        <Route path="settings" element={<Navigate to="/settings/topics" replace />} />
+        <Route path="settings/:tab" element={<Settings />} />
+        <Route path="topics" element={<Navigate to="/settings/topics" replace />} />
+        <Route path="sources" element={<Navigate to="/settings/sources" replace />} />
+        <Route path="notifications" element={<Navigate to="/settings/notifications" replace />} />
         <Route path="ai" element={<AiTransparency />} />
         <Route path="following" element={<Following />} />
-        <Route path="notifications" element={<Notifications />} />
         <Route path="*" element={<NotFound />} />
       </Route>
     </Routes>
