@@ -68,6 +68,10 @@ It runs with the Claude API, or fully locally with Ollama or vLLM and local embe
 
 <table>
 <tr>
+<td width="50%"><img src="docs/screenshots/home.png" alt="Briefings home"/><br/><sub><b>Briefings.</b> Latest briefing with its top stories; older ones below. Export (PDF, Markdown, JSON) and delete from the ⋯ menu.</sub></td>
+<td width="50%"><img src="docs/screenshots/light-home.png" alt="Briefings home, light theme"/><br/><sub><b>Briefings in the light theme.</b></sub></td>
+</tr>
+<tr>
 <td width="50%"><img src="docs/screenshots/event.png" alt="Event card"/><br/><sub><b>Event card.</b> Labelled developments, citations, sources with thumbnails, follow and share.</sub></td>
 <td width="50%"><img src="docs/screenshots/mosaic.png" alt="Photo mosaic"/><br/><sub><b>Photo mosaic per topic.</b> Each tile jumps to its story.</sub></td>
 </tr>
