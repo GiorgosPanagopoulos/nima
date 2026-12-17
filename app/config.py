@@ -24,15 +24,20 @@ class Settings(BaseSettings):
 
     embedding_model: str = "intfloat/multilingual-e5-small"
 
-    # Tune after a few real runs (python -m app.cli inspect)
+    # Tune after a few real runs (python -m app.cli inspect). Calibrated for multilingual-e5:
+    # passage-passage cosines are ~0.75-0.85 for unrelated news, ~0.88-0.95 for the same event,
+    # ~0.97+ for wire copies; query-passage (topic) cosines ~0.75-0.80 unrelated, ~0.82-0.88 related.
     topic_threshold: float = 0.82
-    event_threshold: float = 0.88
+    topic_margin: float = 0.02  # embedding match must beat the article's mean topic score by this much
+    topic_min_share: float = 0.5  # share of an event's articles that must match a topic
+    event_threshold: float = 0.88  # mean similarity to every article of the event (raised per batch if needed)
     near_dup_jaccard: float = 0.5
     max_events_per_topic: int = 5
     max_articles_per_event: int = 8
 
     # Search / Q&A (e5 query-passage cosines sit around 0.7-0.9; tune with real data)
-    search_min_score: float = 0.78
+    search_min_score: float = 0.80
+    search_margin: float = 0.03  # without keyword support, a hit must beat the median article by this much
     search_keyword_weight: float = 0.15
     ask_top_k: int = 12
 

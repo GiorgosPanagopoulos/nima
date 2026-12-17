@@ -17,47 +17,115 @@ def _kw_pattern(kw: str) -> re.Pattern:
     return re.compile(rf"\b{k}\b" if len(kw) <= 3 else rf"\b{k}")
 
 
+def _unit(m: np.ndarray) -> np.ndarray:
+    m = np.asarray(m, dtype=np.float32)
+    return m / np.maximum(np.linalg.norm(m, axis=-1, keepdims=True), 1e-9)
+
+
 def assign_topics(
-    articles: list[Article], vecs: np.ndarray, topics: list[Topic], topic_vecs: np.ndarray, threshold: float
+    articles: list[Article],
+    vecs: np.ndarray,
+    topics: list[Topic],
+    topic_vecs: np.ndarray,
+    threshold: float,
+    margin: float = 0.02,
 ) -> list[list[str]]:
-    sims = vecs @ topic_vecs.T
+    """Topics each article really belongs to.
+
+    e5 query-passage cosines are compressed (unrelated ~0.75-0.80, related ~0.82-0.88), so an
+    absolute cut alone lets everything through. A match needs one of:
+    - a keyword in the title,
+    - two distinct keywords in the body, or one keyword plus an embedding score `margin` above the article's mean,
+    - embedding: this is the article's best topic, above threshold and `margin` above its mean topic score.
+    match_all topics ("Γενικά") take part in nothing here; pass all topics, not only the selected ones,
+    so that ranks are meaningful.
+    """
+    scored = [j for j, t in enumerate(topics) if not t.match_all]
+    if not scored:
+        return [[] for _ in articles]
+    sims = _unit(vecs) @ _unit(topic_vecs[scored]).T
     pats = {t.id: [_kw_pattern(k) for k in t.keywords] for t in topics}
     out = []
     for i, a in enumerate(articles):
-        text = fold(f"{a.title} {a.body[:1500]}")
-        out.append(
-            [
-                t.id
-                for j, t in enumerate(topics)
-                if sims[i, j] >= threshold or any(p.search(text) for p in pats[t.id])
-            ]
-        )
+        title, body = fold(a.title), fold(a.body[:1500])
+        row = sims[i]
+        rank = {scored[j]: r for r, j in enumerate(np.argsort(-row))}
+        rel = row - row.mean()
+        hits = []
+        for k, j in enumerate(scored):
+            t = topics[j]
+            in_title = any(p.search(title) for p in pats[t.id])
+            in_body = sum(1 for p in pats[t.id] if p.search(body))
+            by_emb = rank[j] == 0 and row[k] >= threshold and rel[k] >= margin
+            if in_title or in_body >= 2 or (in_body == 1 and rel[k] >= margin) or by_emb:
+                hits.append(t.id)
+        out.append(hits)
     return out
 
 
+def cluster_topics(idx: list[int], art_topics: list[list[str]], min_share: float = 0.5) -> set[str]:
+    """A cluster belongs to a topic only if at least `min_share` of its articles do.
+    One stray article must not pull a whole event into a section."""
+    if not idx:
+        return set()
+    counts: dict[str, int] = {}
+    for i in idx:
+        for t in art_topics[i]:
+            counts[t] = counts.get(t, 0) + 1
+    return {t for t, n in counts.items() if n / len(idx) >= min_share}
+
+
+def effective_event_threshold(vecs: np.ndarray, base: float, k: float = 2.5, cap: float = 0.93) -> float:
+    """Raise the event threshold when the batch's similarity baseline is high.
+
+    Embedding models differ in how high unrelated texts score (e5-small ~0.80, larger models higher).
+    Off-diagonal pairs are mostly unrelated, so mean + k*std sits above the unrelated bulk."""
+    n = len(vecs)
+    if n < 8:
+        return base
+    v = _unit(vecs)
+    off = (v @ v.T)[~np.eye(n, dtype=bool)]
+    return float(max(base, min(off.mean() + k * off.std(), cap)))
+
+
 def cluster_events(
-    articles: list[Article], vecs: np.ndarray, threshold: float, window: timedelta = timedelta(hours=48)
+    articles: list[Article],
+    vecs: np.ndarray,
+    threshold: float,
+    window: timedelta = timedelta(hours=48),
+    min_link: float | None = None,
 ) -> list[list[int]]:
-    """Greedy centroid clustering in publication order. Returns lists of article indices."""
+    """Greedy average-linkage clustering in publication order. Returns lists of article indices.
+
+    An article joins the cluster with the highest mean similarity to its members, if that mean
+    reaches `threshold` and no member is below `min_link` (default threshold - 0.05).
+
+    No centroids on purpose: with e5 any two news texts score ~0.8, and the centroid of k unrelated
+    articles scores ρ·√k/√(1+(k-1)ρ) against another unrelated one (0.82 -> 0.88 at k=4), so a
+    centroid cluster snowballs into a mix of unrelated stories.
+    """
+    floor = threshold - 0.05 if min_link is None else min_link
+    v = _unit(vecs)
+    sims = v @ v.T
     order = sorted(range(len(articles)), key=lambda i: articles[i].published_at)
     clusters: list[list[int]] = []
-    sums: list[np.ndarray] = []
     last = []
     for i in order:
         best, best_sim = -1, threshold
-        for c, s in enumerate(sums):
+        for c, members in enumerate(clusters):
             if articles[i].published_at - last[c] > window:
                 continue
-            sim = float(vecs[i] @ (s / np.linalg.norm(s)))
-            if sim >= best_sim:
-                best, best_sim = c, sim
+            s = sims[i, members]
+            if s.min() < floor:
+                continue
+            m = float(s.mean())
+            if m >= best_sim:
+                best, best_sim = c, m
         if best < 0:
             clusters.append([i])
-            sums.append(vecs[i].astype(np.float32).copy())
             last.append(articles[i].published_at)
         else:
             clusters[best].append(i)
-            sums[best] += vecs[i]
             last[best] = max(last[best], articles[i].published_at)
     return clusters
 
