@@ -64,6 +64,7 @@ def cmd_inspect(args):
         topic_evidence,
         cluster_events,
         cluster_topics,
+        home_or_world,
         effective_event_threshold,
         independent_count,
         origin_groups,
@@ -86,10 +87,11 @@ def cmd_inspect(args):
     from .config import load_sources
 
     src_topics = {s.id: s.topics for s in load_sources() if s.topics}
-    hits, topic_sims = topic_evidence(
+    hits, _ = topic_evidence(
         arts, vecs, topics, tvecs, settings.topic_threshold, settings.topic_margin, settings.topic_gap, src_topics
     )
-    all_ids = [t.id for t in topics]
+    langs = {s.id: s.lang for s in load_sources()}
+    fallback = home_or_world(hits, [langs.get(a.source_id, "el") == "el" for a in arts], *settings.topic_fallback)
     thr = effective_event_threshold(vecs, settings.event_threshold)
 
     # similarity distributions, to calibrate thresholds for the embedding model in use
@@ -107,8 +109,7 @@ def cmd_inspect(args):
         cluster_events(arts, vecs, thr, same_source_penalty=settings.event_same_source_penalty), key=len, reverse=True
     )
     ev_topics = [
-        cluster_topics(idx, hits, settings.topic_min_share, sims=topic_sims, topic_ids=all_ids,
-                       fallback=settings.topic_fallback)
+        cluster_topics(idx, hits, settings.topic_min_share, fallback=fallback)
         for idx in clusters
     ]
     multi = [t for idx, t in zip(clusters, ev_topics) if len(idx) > 1]

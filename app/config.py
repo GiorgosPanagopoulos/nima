@@ -35,8 +35,9 @@ class Settings(BaseSettings):
     topic_gap: float = 0.015  # ...and its second-best topic by this much
     event_same_source_penalty: float = 0.03  # same-outlet pairs need this much more similarity
     topic_min_share: float = 0.5  # evidence per article an event needs for a topic (title keyword = 1)
-    # An event (2+ articles) with no topic goes to the closer of these by embedding
-    topic_fallback: list[str] = ["greece", "international"]
+    # An event (2+ articles) with no topic: [home, world]. World only with a foreign signal
+    # (keyword or non-Greek feed) in a third of its articles, else home if mostly Greek outlets.
+    topic_fallback: tuple[str, str] = ("greece", "international")
     event_threshold: float = 0.88  # mean similarity to every article of the event (raised per batch if needed)
     near_dup_jaccard: float = 0.5
     max_events_per_topic: int = 5
