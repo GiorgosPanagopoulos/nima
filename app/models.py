@@ -12,6 +12,8 @@ class Source(BaseModel):
     feed_url: str
     enabled: bool = True
     lang: str = "el"
+    # Topics every article of this feed belongs to (e.g. a world-news feed -> international)
+    topics: list[str] = []
 
 
 class Topic(BaseModel):

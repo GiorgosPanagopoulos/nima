@@ -223,3 +223,129 @@ def test_mixed_cluster_is_never_published(cfg):
                           cfg=cfg, topic_ids=["general"])
     assert b.sections == [] and b.stats.events_count == 0
     assert b.errors and "not one event" in b.errors[0]
+
+
+def test_topic_keywords_avoid_stem_collisions():
+    from app.cluster import _kw_pattern
+    from app.config import load_topics
+    from app.text import fold
+
+    kws = {t.id: [_kw_pattern(k) for k in t.keywords] for t in load_topics()}
+    hit = lambda tid, text: any(p.search(fold(text)) for p in kws[tid])  # noqa: E731
+    assert not hit("migration", "Ο Μαδούρο επιστρέφει στο δικαστήριο για να διεκδικήσει ασυλία")
+    assert hit("migration", "Αυξήθηκαν οι αιτήσεις ασύλου") and hit("migration", "Νέο σύστημα για το άσυλο")
+    assert hit("migration", "Ασυλοζητούντες στη Λέσβο")
+    assert not hit("greek-politics", "Η βούληση των πολιτών") and hit("greek-politics", "Ψηφοφορία στη Βουλή")
+    assert not hit("balkans", "Σερβίρεται καφές") and hit("balkans", "Εκλογές στη Σερβία")
+    assert not hit("energy", "Αγωγή κατά του δήμου") and hit("energy", "Ο αγωγός φυσικού αερίου")
+
+
+def test_title_keyword_needs_embedding_support():
+    tvecs, art = _topic_space()
+    topics = TOPICS + [Topic(id="migration", name="Μεταναστευτικό", description="Μετανάστες", keywords=["ασυλ"])]
+    tv = np.vstack([tvecs, tvecs[3]])  # migration scores like any unrelated topic
+    v = art("international")
+    sims = (tv @ v)[1:]
+    assert sims[-1] < sims.mean()  # precondition: embedding does not support migration
+    a = make_article(0, "ert", "Ο Μαδούρο διεκδικεί ασυλία", "Δικαστήριο στη Νέα Υόρκη")
+    hits = assign_topics([a], np.array([v]), topics, tv, threshold=0.82, margin=0.02)[0]
+    assert hits == ["international"]
+
+
+def test_real_run_keyword_cases():
+    """Cases from the first real run (17/12/2026)."""
+    from app.cluster import _kw_pattern
+    from app.config import load_topics
+    from app.text import fold
+
+    kws = {t.id: [_kw_pattern(k) for k in t.keywords] for t in load_topics()}
+    hit = lambda tid, text: any(p.search(fold(text)) for p in kws[tid])  # noqa: E731
+    assert not hit("environment", "Νέος Κόσμος: Πυρκαγιά τα ξημερώματα σε καφετέρια")
+    assert hit("environment", "Μεγάλη δασική πυρκαγιά στην Εύβοια")
+    assert not hit("environment", "Ασφαλές ψηφιακό περιβάλλον για τους ανήλικους στο TikTok")
+    assert not hit("science", "Έρευνα που διήρκεσε μεγάλο χρονικό διάστημα")
+    assert hit("greece", "«Χωριάτικο»: Πόρισμα από την Αρχή για το Ξέπλυμα")
+    assert hit("economy", "Συντάξεις Ιανουαρίου 2027: οι ημερομηνίες πληρωμής")
+
+
+def test_feed_level_topics():
+    tvecs, art = _topic_space()
+    a = make_article(0, "bbc-world", "Trump vetoes Epstein files bill", "Minutes before the deadline")
+    hits = assign_topics([a], np.array([art(None)]), TOPICS, tvecs, 0.84, 0.03, 0.015,
+                         source_topics={"bbc-world": ["international"]})
+    assert hits == [["international"]]
+
+
+def test_embedding_alone_needs_a_clear_lead():
+    tvecs, art = _topic_space()
+    v = art("health", w=0.04) + art("economy", w=0.04)  # two topics equally close
+    v = v / np.linalg.norm(v)
+    a = make_article(0, "in", "Χωρίς λέξεις-κλειδιά", "Κείμενο")
+    assert assign_topics([a], np.array([v]), TOPICS, tvecs, 0.80, 0.0, 0.015) == [[]]
+
+
+def test_same_outlet_template_titles_do_not_merge():
+    # one outlet's service pieces share a style (~0.89), a real story across outlets ~0.91
+    e = E5Like(21, common=0.80, topic=0.095, event=0.0)
+    template = [e.vec("service", f"s{k}", jitter=0.0) for k in range(3)]
+    e.topic, e.event = 0.0, 0.14
+    story = [e.vec("x", "pensions", jitter=0.0) for _ in range(3)]
+    vecs = np.array(template + story)
+    arts = [make_article(i, "cnngr" if i < 3 else f"s{i}", f"t{i}", f"b{i}", minutes=100 - i) for i in range(6)]
+    raw = vecs @ vecs.T
+    assert raw[:3, :3][np.triu_indices(3, 1)].mean() >= 0.88  # without the penalty these would merge
+    clusters = cluster_events(arts, vecs, 0.88)
+    assert sorted(max(clusters, key=len)) == [3, 4, 5]
+    assert sum(1 for c in clusters if len(c) == 1) == 3
+
+
+def test_second_real_run_keyword_cases():
+    from app.cluster import _kw_pattern
+    from app.config import load_topics
+    from app.text import fold
+
+    kws = {t.id: [_kw_pattern(k) for k in t.keywords] for t in load_topics()}
+    hit = lambda tid, text: any(p.search(fold(text)) for p in kws[tid])  # noqa: E731
+    assert not hit("health", "Δίκη Μουρτζούκου: Δεν μπήκε στο ασθενοφόρο μαζί με το βρέφος της")
+    assert hit("health", "Ελλείψεις γιατρών και ασθενείς σε ράντζα στο νοσοκομείο")
+    assert not hit("tech-ai", "Τέλη κυκλοφορίας: πληρωμή ψηφιακά μέσω gov.gr")
+    assert hit("economy", "Τέλη κυκλοφορίας 2027: Αντίστροφη μέτρηση για την πληρωμή")
+    assert hit("economy", "«Γιορτές για Όλους»: Πρεμιέρα με μέση μείωση τιμών")
+    assert hit("culture", "ΥΠΠΟ: Το πρώην στρατόπεδο Ανδρικάκη γίνεται Κέντρο Οπτικοακουστικής Βιομηχανίας")
+    assert hit("international", "Ο Μαδούρο επιστρέφει στο δικαστήριο της Νέας Υόρκης")
+
+
+def test_event_voting_weights():
+    weak = [{"health": 0.4}] * 4
+    assert cluster_topics([0, 1, 2, 3], weak, 0.5) == set()  # weak hints alone are not enough
+    mixed = [{"culture": 1.0, "defence": 0.75}, {"culture": 1.0, "defence": 0.75}, {}, {}]
+    assert cluster_topics([0, 1, 2, 3], mixed, 0.5) == {"culture"}
+    assert cluster_topics([0, 1], [["sports"], []], 0.5) == {"sports"}  # plain lists still work
+
+
+def test_fallback_home_or_world_by_rule():
+    from app.cluster import home_or_world
+
+    ev = [
+        {}, {"health": 0.4}, {},                 # 0-2: café explosion in Athens, Greek outlets
+        {"international": 0.4}, {}, {},         # 3-5: trial in New York, one foreign keyword
+        {}, {},                                  # 6-7: English feed, no topic
+        {},                                      # 8: single article
+    ]
+    greek = [True] * 6 + [False, False, True]
+    fb = home_or_world(ev, greek)
+    assert cluster_topics([0, 1, 2], ev, 0.5, fallback=fb) == {"greece"}
+    assert cluster_topics([3, 4, 5], ev, 0.5, fallback=fb) == {"international"}
+    assert cluster_topics([6, 7], ev, 0.5, fallback=fb) == {"international"}
+    assert cluster_topics([8], ev, 0.5, fallback=fb) == set()  # single articles stay only in Γενικά
+
+
+def test_greek_localities_are_greece():
+    from app.cluster import _kw_pattern
+    from app.config import load_topics
+    from app.text import fold
+
+    pats = [_kw_pattern(k) for t in load_topics() if t.id == "greece" for k in t.keywords]
+    assert any(p.search(fold("Νέος Κόσμος: Φωτιά τα ξημερώματα σε καφετέρια")) for p in pats)
+    assert any(p.search(fold("Σύλληψη στην Πάτρα")) for p in pats)
+    assert not any(p.search(fold("Ροδόσταμο και ροδάκινα")) for p in pats)

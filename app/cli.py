@@ -61,9 +61,10 @@ def cmd_inspect(args):
 
     from .briefing import ensure_embeddings
     from .cluster import (
-        assign_topics,
+        topic_evidence,
         cluster_events,
         cluster_topics,
+        home_or_world,
         effective_event_threshold,
         independent_count,
         origin_groups,
@@ -83,7 +84,14 @@ def cmd_inspect(args):
     vecs = np.asarray([a.embedding for a in arts], dtype=np.float32)
     topics = load_topics()
     tvecs = emb.embed([topic_text(t) for t in topics], "query")
-    hits = assign_topics(arts, vecs, topics, tvecs, settings.topic_threshold, settings.topic_margin)
+    from .config import load_sources
+
+    src_topics = {s.id: s.topics for s in load_sources() if s.topics}
+    hits, _ = topic_evidence(
+        arts, vecs, topics, tvecs, settings.topic_threshold, settings.topic_margin, settings.topic_gap, src_topics
+    )
+    langs = {s.id: s.lang for s in load_sources()}
+    fallback = home_or_world(hits, [langs.get(a.source_id, "el") == "el" for a in arts], *settings.topic_fallback)
     thr = effective_event_threshold(vecs, settings.event_threshold)
 
     # similarity distributions, to calibrate thresholds for the embedding model in use
@@ -97,17 +105,25 @@ def cmd_inspect(args):
           f"mean {tsims.mean():.3f}")
     print(f"event threshold {thr:.3f} (configured {settings.event_threshold})\n")
 
-    clusters = sorted(cluster_events(arts, vecs, thr), key=len, reverse=True)
-    print(f"{n} articles, {len(clusters)} clusters, {sum(1 for h in hits if not h)} without topic\n")
-    for idx in clusters[: args.top]:
+    clusters = sorted(
+        cluster_events(arts, vecs, thr, same_source_penalty=settings.event_same_source_penalty), key=len, reverse=True
+    )
+    ev_topics = [
+        cluster_topics(idx, hits, settings.topic_min_share, fallback=fallback)
+        for idx in clusters
+    ]
+    multi = [t for idx, t in zip(clusters, ev_topics) if len(idx) > 1]
+    print(f"{n} articles, {len(clusters)} clusters, {sum(1 for h in hits if not h)} articles without topic, "
+          f"{sum(1 for t in multi if not t)} of {len(multi)} multi-article events without topic\n")
+    for idx, ev_t in list(zip(clusters, ev_topics))[: args.top]:
         group = [arts[i] for i in idx]
         ind = independent_count(group, origin_groups(group, settings.near_dup_jaccard))
-        tids = sorted(cluster_topics(idx, hits, settings.topic_min_share))
+        tids = sorted(ev_t)
         sub = vecs[idx] @ vecs[idx].T
         mean = (sub.sum() - len(idx)) / max(len(idx) * (len(idx) - 1), 1)
         print(f"[{len(idx)} articles, {ind} independent, mean sim {mean:.3f}] topics={tids}")
         for i, a in zip(idx[:6], group[:6]):
-            print(f"   {a.source_name:<14} {a.title[:80]}  {hits[i]}")
+            print(f"   {a.source_name:<14} {a.title[:80]}  {sorted(hits[i])}")
         print()
 
 
@@ -187,6 +203,37 @@ def cmd_scheduler(_):
     Scheduler(lambda: job, repo, settings, follow_job=follow_job).run_forever()
 
 
+def cmd_rerank_eval(args):
+    """Hybrid vs cross-encoder ranking for one question, without calling the LLM."""
+    from .ask import compare_rankings
+    from .embed import E5Embedder
+    from .repo import MongoRepo
+    from .rerank import CrossEncoderReranker
+
+    cfg = settings.model_copy(update={k: v for k, v in {
+        "rerank_candidates": args.candidates, "rerank_min_score": args.min_score}.items() if v is not None})
+    rows = compare_rankings(
+        MongoRepo(cfg.mongo_uri, cfg.mongo_db), E5Embedder(cfg.embedding_model),
+        CrossEncoderReranker(args.model or cfg.rerank_model), args.question, hours=args.hours, cfg=cfg,
+    )
+    if not rows:
+        print("no articles")
+        return
+    k = cfg.ask_top_k
+    print(f"{len(rows)} candidates, top {k} go to the LLM, cut at rerank {cfg.rerank_min_score}\n")
+    print(f"{'new':>4} {'old':>4} {'rerank':>7} {'hybrid':>7}  source          title")
+    for r in rows:
+        new = f"{r.rerank_rank}" if r.rerank_rank else "cut"
+        old = f"{r.hybrid_rank}" + ("" if r.hybrid_ok else "x")
+        mark = "*" if r.rerank_rank and r.rerank_rank <= k else " "
+        print(f"{new:>4} {old:>4} {r.rerank:7.3f} {r.hybrid:7.3f} {mark}{r.article.source_name[:14]:<15} {r.article.title[:90]}")
+    before = {r.article.id for r in sorted((r for r in rows if r.hybrid_ok), key=lambda r: r.hybrid_rank)[:k]}
+    after = {r.article.id for r in rows if r.rerank_rank and r.rerank_rank <= k}
+    print(f"\ntop {k}: kept {len(before & after)}, dropped {len(before - after)}, new {len(after - before)}"
+          f"; hybrid returned {sum(r.hybrid_ok for r in rows)}, reranker keeps {sum(1 for r in rows if r.rerank_rank)}")
+    print("old: hybrid rank, x = would be hidden by the hybrid gate; * = sent to the LLM")
+
+
 def cmd_vapid_keys(_):
     """Print a new VAPID key pair for Web Push; paste into .env."""
     from .push import generate_vapid_keys
@@ -210,6 +257,13 @@ def main():
     i.add_argument("--hours", type=int, default=24)
     i.add_argument("--top", type=int, default=20)
     i.set_defaults(fn=cmd_inspect)
+    r = sub.add_parser("rerank-eval", help="compare hybrid and cross-encoder ranking for a question")
+    r.add_argument("question")
+    r.add_argument("--hours", type=int, default=168)
+    r.add_argument("--candidates", type=int)
+    r.add_argument("--min-score", type=float)
+    r.add_argument("--model", help="reranker model (default RERANK_MODEL)")
+    r.set_defaults(fn=cmd_rerank_eval)
     sub.add_parser("digest").set_defaults(fn=cmd_digest)
     sub.add_parser("scheduler").set_defaults(fn=cmd_scheduler)
     sub.add_parser("vapid-keys").set_defaults(fn=cmd_vapid_keys)

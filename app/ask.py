@@ -1,6 +1,7 @@
 """Search and question answering over ingested articles, with citations taken only from the DB."""
 
 import html
+import logging
 import re
 from dataclasses import dataclass
 from datetime import datetime, timedelta, timezone
@@ -17,7 +18,10 @@ from .config import Settings, settings
 from .embed import Embedder
 from .llm import LLMProvider, inline_refs
 from .models import Article
+from .rerank import Reranker, passage
 from .text import fold
+
+log = logging.getLogger(__name__)
 
 _WORD_MIN = 4  # query words shorter than this are ignored for keyword matching
 # Question words and time phrases match almost every article; folded (no accents, lowercase)
@@ -33,14 +37,43 @@ _STOP = set(
 @dataclass
 class Hit:
     article: Article
-    score: float
+    score: float  # final score: rerank score when reranked, else hybrid
     group: int = 0  # origin group: reposts of the same text share a label
+    hybrid: float = 0.0
+    rerank: float | None = None
 
 
 def _query_terms(q: str) -> list[str]:
     # crude stem: drop the last 2 letters of long words so "Τουρκία" matches "τουρκικη"
     words = [w for w in re.findall(r"\w+", fold(q)) if len(w) >= _WORD_MIN and w not in _STOP]
     return list(dict.fromkeys(w[:-2] if len(w) > 6 else w for w in words))
+
+
+def _hybrid(arts: list[Article], sims: np.ndarray, terms: list[str], cfg: Settings) -> list[tuple[Hit, bool]]:
+    """Every article with its hybrid score, and whether it passes the hybrid relevance gate."""
+    median = float(np.median(sims)) if len(sims) >= 10 else None
+    out = []
+    for a, s in zip(arts, sims):
+        kw = 0.0
+        if terms:
+            text = fold(f"{a.title} {a.body[:2000]}")
+            kw = sum(t in text for t in terms) / len(terms)
+        stands_out = median is None or float(s) - median >= cfg.search_margin
+        score = float(s) + cfg.search_keyword_weight * kw
+        ok = (kw >= 0.5 or stands_out) and score >= cfg.search_min_score
+        out.append((Hit(a, score, hybrid=score), ok))
+    out.sort(key=lambda x: (x[0].score, x[0].article.published_at), reverse=True)
+    return out
+
+
+def _rerank(query: str, cands: list[Hit], reranker: Reranker, cfg: Settings) -> list[Hit]:
+    scores = reranker.score(query, [passage(h.article.title, h.article.body) for h in cands])
+    for h, r in zip(cands, scores):
+        h.rerank = r
+        h.score = r
+    kept = [h for h in cands if h.score >= cfg.rerank_min_score]
+    kept.sort(key=lambda h: (h.score, h.hybrid), reverse=True)
+    return kept
 
 
 def search(
@@ -53,12 +86,17 @@ def search(
     source_ids: list[str] | None = None,
     now: datetime | None = None,
     cfg: Settings = settings,
+    reranker: Reranker | None = None,
 ) -> list[Hit]:
     """Hybrid ranking: e5 cosine + share of query terms found in title/body.
 
     e5 query-passage cosines are compressed (unrelated ~0.78-0.82), so an absolute floor alone returns
     noise. A hit must also either contain at least half of the query terms, or score `search_margin`
-    above the median article (only judged on 10+ articles, where the median means something)."""
+    above the median article (only judged on 10+ articles, where the median means something).
+
+    With a reranker, the hybrid top `rerank_candidates` (gate not applied, for recall) are re-scored by
+    the cross-encoder, which also decides relevance via `rerank_min_score`. If it fails, the hybrid
+    result is returned."""
     query = query.strip()
     if not query:
         return []
@@ -72,28 +110,53 @@ def search(
     ensure_embeddings(repo, embedder, arts)
     vecs = np.asarray([a.embedding for a in arts], dtype=np.float32)
     qv = embedder.embed([query], "query")[0]
-    sims = vecs @ qv
+    ranked = _hybrid(arts, vecs @ qv, _query_terms(query), cfg)
 
-    terms = _query_terms(query)
-    median = float(np.median(sims)) if len(sims) >= 10 else None
-    scored = []
-    for a, s in zip(arts, sims):
-        kw = 0.0
-        if terms:
-            text = fold(f"{a.title} {a.body[:2000]}")
-            kw = sum(t in text for t in terms) / len(terms)
-        stands_out = median is None or float(s) - median >= cfg.search_margin
-        if not (kw >= 0.5 or stands_out):
-            continue
-        score = float(s) + cfg.search_keyword_weight * kw
-        if score >= cfg.search_min_score:
-            scored.append(Hit(a, score))
+    hits: list[Hit] | None = None
+    if reranker is not None:
+        try:
+            hits = _rerank(query, [h for h, _ in ranked[: max(cfg.rerank_candidates, limit)]], reranker, cfg)[:limit]
+        except Exception as exc:
+            log.warning("rerank failed, using hybrid ranking: %s", exc)
+            for h, _ in ranked:
+                h.score, h.rerank = h.hybrid, None
+    if hits is None:
+        hits = [h for h, ok in ranked if ok][:limit]
 
-    scored.sort(key=lambda h: (h.score, h.article.published_at), reverse=True)
-    hits = scored[:limit]
     for h, g in zip(hits, origin_groups([h.article for h in hits], cfg.near_dup_jaccard)):
         h.group = g
     return hits
+
+
+@dataclass
+class EvalRow:
+    article: Article
+    hybrid_rank: int  # 1-based among candidates
+    hybrid: float
+    hybrid_ok: bool  # passes the hybrid gate (what search returns without a reranker)
+    rerank: float
+    rerank_rank: int | None  # 1-based among kept hits, None if cut by rerank_min_score
+
+
+def compare_rankings(
+    repo, embedder: Embedder, reranker: Reranker, query: str, *, hours: int = 168,
+    now: datetime | None = None, cfg: Settings = settings,
+) -> list[EvalRow]:
+    """Hybrid vs reranked order of the same candidates, for `cli rerank-eval`."""
+    now = now or datetime.now(timezone.utc)
+    arts = repo.articles_since(now - timedelta(hours=hours))
+    if not arts or not query.strip():
+        return []
+    ensure_embeddings(repo, embedder, arts)
+    vecs = np.asarray([a.embedding for a in arts], dtype=np.float32)
+    ranked = _hybrid(arts, vecs @ embedder.embed([query], "query")[0], _query_terms(query), cfg)[: cfg.rerank_candidates]
+    gate = {id(h): ok for h, ok in ranked}
+    cands = [h for h, _ in ranked]
+    hybrid_rank = {id(h): i for i, h in enumerate(cands, start=1)}
+    kept = {id(h): i for i, h in enumerate(_rerank(query, cands, reranker, cfg), start=1)}
+    rows = [EvalRow(h.article, hybrid_rank[id(h)], h.hybrid, gate[id(h)], h.rerank or 0.0, kept.get(id(h))) for h in cands]
+    rows.sort(key=lambda r: (r.rerank_rank is None, r.rerank_rank or 0, -r.rerank))
+    return rows
 
 
 # ---- Q&A ----
@@ -138,6 +201,7 @@ class Answer(BaseModel):
     retrieved: int
     period_hours: int
     llm_model: str
+    rerank_model: str | None = None  # set when the cross-encoder ranked the articles
 
 
 SYSTEM = """You answer questions about recent news in Greek, using only the articles provided.
@@ -218,9 +282,13 @@ def answer_question(
     now: datetime | None = None,
     cfg: Settings = settings,
     retries: int = 1,
+    reranker: Reranker | None = None,
 ) -> Answer:
-    hits = search(repo, embedder, question, hours=hours, limit=cfg.ask_top_k, source_ids=source_ids, now=now, cfg=cfg)
-    base = dict(question=question, period_hours=hours, retrieved=len(hits), llm_model=llm.model)
+    hits = search(repo, embedder, question, hours=hours, limit=cfg.ask_top_k, source_ids=source_ids, now=now, cfg=cfg,
+                  reranker=reranker)
+    reranked = reranker is not None and (not hits or hits[0].rerank is not None)
+    base = dict(question=question, period_hours=hours, retrieved=len(hits), llm_model=llm.model,
+                rerank_model=reranker.name if reranked else None)
     if not hits:
         return Answer(
             **base, answerable=False, claims=[], citations=[], independent_sources=0,

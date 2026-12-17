@@ -25,6 +25,7 @@ from .mailer import EmailNotConfigured, build_message, smtp_sender
 from .models import Briefing, Preferences, PushSubscription
 from .push import broadcast, maybe_sender, payload
 from .render import render_html, render_markdown
+from .rerank import get_reranker
 from .repo import MongoRepo
 from .social import build_share_pack
 
@@ -36,6 +37,10 @@ async def lifespan(_app: FastAPI):
 
         sched = Scheduler(lambda: _digest_job, repo(), settings, follow_job=_follow_job)
         sched.start()
+    if settings.rerank_enabled:  # load the cross-encoder in the background so the first search isn't slow
+        import threading
+
+        threading.Thread(target=reranker, daemon=True).start()
     yield
     if sched:
         sched.stop()
@@ -116,6 +121,10 @@ def repo() -> MongoRepo:
 @lru_cache
 def embedder() -> E5Embedder:
     return E5Embedder(settings.embedding_model)
+
+
+def reranker():
+    return get_reranker(settings)  # cached inside; None when off or unavailable
 
 
 @lru_cache
@@ -393,7 +402,8 @@ def get_job(job_id: str):
 def search_articles(q: str, hours: int = 168, limit: int = 20, source: list[str] | None = Query(None)):
     if not q.strip():
         raise HTTPException(422, "empty query")
-    hits = search(repo(), embedder(), q, hours=min(max(hours, 1), 24 * 30), limit=min(max(limit, 1), 50), source_ids=source)
+    hits = search(repo(), embedder(), q, hours=min(max(hours, 1), 24 * 30), limit=min(max(limit, 1), 50), source_ids=source,
+                  reranker=reranker())
     return [
         {
             "article_id": h.article.id,
@@ -403,6 +413,7 @@ def search_articles(q: str, hours: int = 168, limit: int = 20, source: list[str]
             "published_at": h.article.published_at,
             "snippet": h.article.body[:280],
             "score": round(h.score, 4),
+            "rerank_score": None if h.rerank is None else round(h.rerank, 4),
             "origin_group": h.group,
         }
         for h in hits
@@ -412,7 +423,8 @@ def search_articles(q: str, hours: int = 168, limit: int = 20, source: list[str]
 @app.post("/api/v1/ask", response_model=Answer)
 def ask(req: AskRequest):
     try:
-        return answer_question(repo(), llm(), embedder(), req.question.strip(), hours=req.hours, source_ids=req.source_ids)
+        return answer_question(repo(), llm(), embedder(), req.question.strip(), hours=req.hours, source_ids=req.source_ids,
+                               reranker=reranker())
     except AskError as exc:
         raise HTTPException(502, f"LLM answer failed: {exc}")
 

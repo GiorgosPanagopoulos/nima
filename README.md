@@ -161,7 +161,10 @@ The **Ερώτηση** page answers questions over the articles of a chosen peri
 
 - **Search** (`GET /api/v1/search?q=...&hours=168`) ranks articles by a hybrid score: e5 cosine plus the share of question words found in the text. Reposts share an `origin_group` and show as one result.
 - **Ask** (`POST /api/v1/ask`) sends the top `ASK_TOP_K` articles to the LLM. Each sentence of the answer carries a fact / estimate / commentary label and article ids, which become numbered citations with URLs from the database. Sentences without a valid citation are dropped, and the LLM is never called when nothing relevant is found.
-- **Tuning**: `SEARCH_MIN_SCORE` (default `0.78`) and `SEARCH_KEYWORD_WEIGHT` (`0.15`). Raise the minimum score if search returns unrelated articles.
+- **Tuning**: `SEARCH_MIN_SCORE` (default `0.80`) and `SEARCH_KEYWORD_WEIGHT` (`0.15`). Raise the minimum score if search returns unrelated articles.
+- **Reranking (optional)**: with `RERANK_ENABLED=true`, a local multilingual cross-encoder (`BAAI/bge-reranker-v2-m3`, ~2.3 GB, CPU/MPS/CUDA) re-scores the hybrid top `RERANK_CANDIDATES` (50). Hits below `RERANK_MIN_SCORE` (0.2, sigmoid relevance) are dropped, so unrelated articles don't appear under «Σχετικά δημοσιεύματα», and the top `ASK_TOP_K` go to the LLM. `/search` returns `rerank_score` and `/ask` returns `rerank_model`. The model loads in the background at API start; if it can't load or fails, search falls back to hybrid ranking. It only reorders and filters articles from the database, so links still never come from a model.
+  - Compare before enabling: `python -m app.cli rerank-eval "Τι έγινε με τη NAVTEX;" [--hours 168] [--min-score 0.3] [--candidates 50]` prints both rankings side by side, what would be cut, and how the top `ASK_TOP_K` changes. No LLM call.
+  - Offline/on-prem: download once (`python -c "from sentence_transformers import CrossEncoder; CrossEncoder('BAAI/bge-reranker-v2-m3')"`), then run with `HF_HUB_OFFLINE=1`. Lighter alternative: `RERANK_MODEL=BAAI/bge-reranker-base` (English-centred, weaker in Greek).
 
 ---
 
@@ -280,6 +283,8 @@ Serve the frontend over HTTPS. Then use **Add to Home Screen** in iOS Safari, or
 | `LLM_MODEL` | `claude-sonnet-5-5` | Model name for the chosen provider |
 | `EMBEDDING_MODEL` | `intfloat/multilingual-e5-small` | Local embedding model |
 | `TOPIC_THRESHOLD` / `EVENT_THRESHOLD` | `0.82` / `0.88` | Topic matching and event clustering. Tune with `cli inspect`. |
+| `RERANK_ENABLED` | `false` | Local cross-encoder reranking for search and Q&A |
+| `RERANK_MODEL` / `RERANK_CANDIDATES` / `RERANK_MIN_SCORE` | `BAAI/bge-reranker-v2-m3` / `50` / `0.2` | Reranker model, hybrid candidates it re-scores, relevance cut. Tune with `cli rerank-eval`. |
 | `FOLLOW_THRESHOLD` | `0.86` | Similarity for a new article to count as a development of a followed story |
 | `FOLLOW_CHECK_MINUTES` | `30` | How often the scheduler checks followed stories |
 | `OG_IMAGE_FALLBACK` | `true` | Fetch `og:image` when the feed has no photo |
@@ -338,10 +343,11 @@ The tests cover feed parsing and URL canonicalisation, accent-insensitive keywor
 nima/
 ├── app/
 │   ├── api.py            REST API (FastAPI)
-│   ├── cli.py            check-sources · ingest · inspect · brief · digest · scheduler · vapid-keys · auth-claim
+│   ├── cli.py            check-sources · ingest · inspect · rerank-eval · brief · digest · scheduler · vapid-keys · auth-claim
 │   ├── ingest.py         RSS → articles
 │   ├── images.py         og:image fallback
 │   ├── embed.py          local e5 embeddings
+│   ├── rerank.py         optional local cross-encoder reranker
 │   ├── cluster.py        topics, events, wire-copy groups
 │   ├── synthesize.py     LLM synthesis with id-only citations
 │   ├── briefing.py       pipeline
