@@ -22,7 +22,7 @@
 ![Vite](https://img.shields.io/badge/Vite-8-646CFF?style=for-the-badge&logo=vite&logoColor=white)
 ![Tailwind CSS](https://img.shields.io/badge/Tailwind_CSS-v4-06B6D4?style=for-the-badge&logo=tailwindcss&logoColor=white)
 ![PWA](https://img.shields.io/badge/PWA-installable-5A0FC8?style=for-the-badge&logo=pwa&logoColor=white)
-![Tests](https://img.shields.io/badge/tests-36_passing-2E7D4F?style=for-the-badge&logo=pytest&logoColor=white)
+![Tests](https://img.shields.io/badge/tests-61_passing-2E7D4F?style=for-the-badge&logo=pytest&logoColor=white)
 
 </div>
 
@@ -52,6 +52,7 @@ It runs with the Claude API, or fully locally with Ollama or vLLM and local embe
 | 🌍 | **Greek and international sources** | 13 feeds: ΕΡΤ, in.gr, Πρώτο Θέμα, Καθημερινή, Ναυτεμπορική, CNN Greece, BBC, The Guardian, Al Jazeera, DW, Politico Europe, Defense News, Ars Technica. The briefing is always in Greek. |
 | 🖼️ | **A photo on every story** | From the feed, or the article's `og:image` as a fallback. Hotlinked with credit (“Φωτ.: outlet”), never stored. |
 | 🔔 | **Follow a story** | Get notified, in the app and by email, when outlets publish new developments on a story you follow. Matching uses embeddings, with no LLM cost. |
+| 🔐 | **Accounts with 2FA** | Passwordless login by email link, optional Google Authenticator (TOTP) with recovery codes. Per-user topics, follows and notifications, data export and account deletion. Off for local personal use. |
 | 📲 | **Push notifications** | Web Push (VAPID) to phone and desktop when a followed story moves or a scheduled briefing is ready. Works on Android, desktop, and iOS 16.4+ once the app is on the Home Screen. |
 | ✉️ | **Email briefings** | Scheduled (e.g. 08:00 and 18:00) or on demand, with an option to send only when there is a high-importance story. |
 | 📤 | **Share** | X, LinkedIn, Facebook, email, the native share sheet on mobile, or copy link. Optional LLM-written post per platform. The link points to the outlet that broke the story. |
@@ -231,6 +232,34 @@ python -m app.cli vapid-keys      # prints VAPID_PUBLIC_KEY / VAPID_PRIVATE_KEY 
 
 Then turn on notifications on **Ειδοποιήσεις** on each device. Subscriptions that the push service reports as gone are removed automatically.
 
+### Accounts (shared server)
+
+Accounts stay **off** when Nima runs for you on `localhost`: everything works as one local profile, with no login. They turn **on** by themselves once `PUBLIC_URL` points somewhere other than localhost (or with `AUTH_ENABLED=true`).
+
+```bash
+# .env on the server
+PUBLIC_URL=https://nima.example.gr
+AUTH_SECRET=$(python -c "import secrets; print(secrets.token_urlsafe(32))")
+AUTH_ALLOWED_EMAILS=["you@example.gr","@family.gr"]   # optional; empty = anyone with an inbox
+SMTP_HOST=...                                          # login links go out through the same SMTP
+
+# keep your existing local topics, follows and devices
+python -m app.cli auth-claim you@example.gr
+```
+
+- **Login**: enter your email, open the link (valid 15 minutes, single use), press *Σύνδεση*. A click, not an automatic login, so mail scanners can't use the link up. The token travels in the URL fragment and never reaches server logs.
+- **2FA**: *Λογαριασμός* → *Ενεργοποίηση*, scan the QR with Google Authenticator, confirm a code, keep the 10 recovery codes. Each code works once (replay protected); 5 wrong codes end the attempt.
+- **Session**: `httpOnly`, `SameSite=Lax` cookie (`Secure` on HTTPS), 30 days. Cross-origin writes are refused.
+- **Privacy**: only the email address is stored, no passwords, IPs or user agents. Link tokens, sessions and recovery codes are stored as SHA-256 hashes, the TOTP secret encrypted with `AUTH_SECRET`. Users can download their data as JSON and delete their account. With accounts on, emails go only to the account's own verified address.
+- If accounts are on but `SMTP_*`, `AUTH_SECRET` or `PUBLIC_URL` is missing, the API refuses every request (503) instead of running open.
+
+<table>
+<tr>
+<td width="50%"><img src="docs/screenshots/account-2fa.png" alt="2FA setup"/><br/><sub><b>Two-step verification.</b> QR for Google Authenticator.</sub></td>
+<td width="50%"><img src="docs/screenshots/login-2fa.png" alt="2FA login"/><br/><sub><b>Login, step two.</b> Authenticator code or a recovery code.</sub></td>
+</tr>
+</table>
+
 ### Install on your phone
 
 Serve the frontend over HTTPS. Then use **Add to Home Screen** in iOS Safari, or **Install app** in Chrome on Android.
@@ -252,6 +281,9 @@ Serve the frontend over HTTPS. Then use **Add to Home Screen** in iOS Safari, or
 | `SMTP_*`, `PUBLIC_URL` | empty | Email delivery and links back to the app |
 | `UNSUBSCRIBE_SECRET` | empty | HMAC key for one-click unsubscribe links (set in production) |
 | `VAPID_PUBLIC_KEY` / `VAPID_PRIVATE_KEY` / `VAPID_SUBJECT` | empty | Web Push keys (`cli vapid-keys`) |
+| `AUTH_ENABLED` | `auto` | Accounts: `auto` (on unless `PUBLIC_URL` is localhost), `true`, `false` |
+| `AUTH_SECRET` | empty | Encrypts TOTP secrets; required with accounts |
+| `AUTH_ALLOWED_EMAILS` | `[]` | Who may sign in: addresses or `@domain`. Empty: anyone |
 | `SCHEDULER_ENABLED` | `false` | Run the scheduler inside the API process (single worker) |
 
 ---
@@ -275,6 +307,10 @@ Serve the frontend over HTTPS. Then use **Add to Home Screen** in iOS Safari, or
 | `POST` | `/api/v1/digest/run` | Build and email the scheduled briefing now |
 | `GET` | `/api/v1/search?q=&hours=` | Hybrid article search, reposts grouped |
 | `POST` | `/api/v1/ask` | Cited answer to a question |
+| `GET` | `/api/v1/auth/me` | Accounts on/off and the signed-in user |
+| `POST` | `/api/v1/auth/login`, `/auth/verify`, `/auth/mfa`, `/auth/logout` | Email link login, second step, logout |
+| `POST` | `/api/v1/auth/totp/setup`, `/totp/enable`, `/totp/disable`, `/auth/recovery-codes` | 2FA enrolment and recovery codes |
+| `GET` `POST` | `/api/v1/auth/export`, `/auth/delete` | Data export (GDPR Art. 15/20), account deletion (Art. 17) |
 
 Interactive docs: `http://localhost:8000/docs`.
 
@@ -283,10 +319,10 @@ Interactive docs: `http://localhost:8000/docs`.
 ## 🧪 Tests
 
 ```bash
-pytest -q        # 27 tests, no network, no LLM, no MongoDB needed
+pytest -q        # 61 tests, no network, no LLM, no MongoDB needed
 ```
 
-The tests cover feed parsing and URL canonicalisation, accent-insensitive keyword stems, wire-copy detection, clustering, rejection of invented citation ids, synthesis retries, end-to-end briefing generation with a fake LLM and embedder, the `og:image` fallback, the `Γενικά` topic, preference validation, email rendering (text and HTML, no script), the once-per-slot scheduler, follow matching and alerts, and the preferences, email and follow API endpoints.
+The tests cover feed parsing and URL canonicalisation, accent-insensitive keyword stems, wire-copy detection, clustering, rejection of invented citation ids, synthesis retries, end-to-end briefing generation with a fake LLM and embedder, the `og:image` fallback, the `Γενικά` topic, preference validation, email rendering (text and HTML, no script), the once-per-slot scheduler, follow matching and alerts, and the preferences, email and follow API endpoints. Accounts: single-use and expiring links, rate limits, TOTP enrolment, replay and lockout, recovery codes, per-user isolation, cross-origin refusal, fail-closed config, export and deletion.
 
 ---
 
@@ -296,7 +332,7 @@ The tests cover feed parsing and URL canonicalisation, accent-insensitive keywor
 nima/
 ├── app/
 │   ├── api.py            REST API (FastAPI)
-│   ├── cli.py            check-sources · ingest · inspect · brief · digest · scheduler · vapid-keys
+│   ├── cli.py            check-sources · ingest · inspect · brief · digest · scheduler · vapid-keys · auth-claim
 │   ├── ingest.py         RSS → articles
 │   ├── images.py         og:image fallback
 │   ├── embed.py          local e5 embeddings
@@ -307,6 +343,7 @@ nima/
 │   ├── digest.py         scheduled email briefings
 │   ├── mailer.py         SMTP, text and HTML email
 │   ├── push.py           Web Push (VAPID)
+│   ├── auth.py           Email link login, TOTP 2FA, recovery codes
 │   ├── social.py         share intents and posts
 │   ├── render.py         printable / email HTML
 │   └── llm/              Anthropic and OpenAI-compatible providers

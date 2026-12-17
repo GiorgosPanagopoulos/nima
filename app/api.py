@@ -3,12 +3,16 @@ from functools import lru_cache
 from html import escape
 from urllib.parse import urlencode
 
-from fastapi import FastAPI, HTTPException, Query, Request
+from typing import Annotated
+from urllib.parse import urlparse
+
+from fastapi import Depends, FastAPI, HTTPException, Query, Request, Response
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import HTMLResponse
 from pydantic import BaseModel, Field
 
 from .ask import Answer, AskError, answer_question, search
+from .auth import LOCAL_USER, MFA_COOKIE, MFA_TTL, SESSION_COOKIE, SESSION_TTL, Auth, AuthError, User, user_export
 from .briefing import generate_briefing
 from .compliance import AI_HEADER, read_unsub_token
 from .config import load_sources, load_topics, settings
@@ -36,8 +40,59 @@ async def lifespan(_app: FastAPI):
         sched.stop()
 
 
-app = FastAPI(title="Nima API", version="0.2.0", lifespan=lifespan)
-app.add_middleware(CORSMiddleware, allow_origins=settings.cors_origins, allow_methods=["*"], allow_headers=["*"], expose_headers=[AI_HEADER])
+# ---- Accounts: every route needs a session when AUTH is on, except these ----
+
+PUBLIC_PATHS = {
+    "/api/v1/config", "/api/v1/auth/me", "/api/v1/auth/login", "/api/v1/auth/verify", "/api/v1/auth/mfa",
+    "/api/v1/auth/logout", "/api/v1/unsubscribe",
+}
+NO_ORIGIN_CHECK = {"/api/v1/unsubscribe"}  # RFC 8058 one-click POST comes from mail providers
+
+
+def _origin(url: str) -> str:
+    u = urlparse(url)
+    return f"{u.scheme}://{u.netloc}" if u.scheme and u.netloc else ""
+
+
+def require_user(request: Request) -> str:
+    """Resolve the session to a user id. LOCAL_USER when accounts are off."""
+    request.state.user = None
+    if not settings.auth_on:
+        return LOCAL_USER
+    path = request.url.path
+    # CSRF defence in depth (cookies are SameSite=Lax): browsers send Origin on cross-site writes
+    origin = request.headers.get("origin")
+    if request.method not in ("GET", "HEAD", "OPTIONS") and origin and path not in NO_ORIGIN_CHECK:
+        if origin not in {_origin(settings.public_url), *settings.cors_origins}:
+            raise HTTPException(403, "cross-origin request refused")
+    user = auth().user_for_session(request.cookies.get(SESSION_COOKIE))
+    request.state.user = user
+    if path in PUBLIC_PATHS:
+        return user.id if user else ""
+    if settings.auth_missing:
+        raise HTTPException(503, f"accounts are on but not configured: set {', '.join(settings.auth_missing)}")
+    if user is None:
+        raise HTTPException(401, "σύνδεση απαιτείται")
+    return user.id
+
+
+Uid = Annotated[str, Depends(require_user)]
+
+
+def current_user(request: Request, _uid: Uid) -> User:
+    if request.state.user is None:
+        raise HTTPException(409, "accounts are off (AUTH_ENABLED)")
+    return request.state.user
+
+
+CurrentUser = Annotated[User, Depends(current_user)]
+
+
+app = FastAPI(title="Nima API", version="0.3.0", lifespan=lifespan, dependencies=[Depends(require_user)])
+app.add_middleware(
+    CORSMiddleware, allow_origins=settings.cors_origins, allow_credentials=True,
+    allow_methods=["*"], allow_headers=["*"], expose_headers=[AI_HEADER],
+)
 
 
 AI_PATHS = ("/api/v1/briefings", "/api/v1/ask")
@@ -65,6 +120,10 @@ def embedder() -> E5Embedder:
 @lru_cache
 def llm():
     return make_provider(settings)
+
+
+def auth() -> Auth:
+    return Auth(repo(), settings, _maybe_sender())
 
 
 class GenerateRequest(BaseModel):
@@ -96,21 +155,31 @@ def config():
         "scheduler_enabled": settings.scheduler_enabled,
         "push_configured": settings.push_configured,
         "timezone": settings.timezone,
+        "auth_enabled": settings.auth_on,
     }
 
 
+def _own_recipients(p: Preferences, request: Request) -> Preferences:
+    # With accounts, email goes only to the account's own verified address (no relaying to third parties)
+    user = request.state.user
+    if user is not None:
+        p.email.recipients = [user.email] if p.email.recipients else []
+    return p
+
+
 @app.get("/api/v1/preferences", response_model=Preferences)
-def get_preferences():
-    return repo().get_preferences()
+def get_preferences(uid: Uid):
+    return repo().get_preferences(uid)
 
 
 @app.put("/api/v1/preferences", response_model=Preferences)
-def put_preferences(p: Preferences):
+def put_preferences(p: Preferences, uid: Uid, request: Request):
     known = {t.id for t in load_topics()}
     unknown = (set(p.topic_ids) | set(p.email.topic_ids or [])) - known
     if unknown:
         raise HTTPException(422, f"unknown topics: {', '.join(sorted(unknown))}")
-    repo().save_preferences(p)
+    p = _own_recipients(p, request)
+    repo().save_preferences(p, uid)
     return p
 
 
@@ -126,10 +195,14 @@ def _sender():
 
 
 @app.post("/api/v1/briefings/{briefing_id}/email")
-def email_briefing(briefing_id: str, req: EmailRequest):
+def email_briefing(briefing_id: str, req: EmailRequest, uid: Uid, request: Request):
     b = _get(briefing_id)
     send = _sender()
-    to = req.to if req.to is not None else repo().get_preferences().email.recipients
+    user = request.state.user
+    if user is not None:
+        to = [user.email]
+    else:
+        to = req.to if req.to is not None else repo().get_preferences(uid).email.recipients
     try:
         to = Preferences.model_validate({"email": {"recipients": to}}).email.recipients
         msg = build_message(b, to, settings)
@@ -142,19 +215,19 @@ def email_briefing(briefing_id: str, req: EmailRequest):
     return {"sent": True, "recipients": len(to)}
 
 
-def _digest_job():
+def _digest_job(user_id: str = LOCAL_USER):
     from .digest import run_digest
 
     return run_digest(repo(), llm(), embedder(), load_topics(), load_sources(), settings, _maybe_sender(),
-                      push=maybe_sender(settings))
+                      push=maybe_sender(settings), user_id=user_id)
 
 
 @app.post("/api/v1/digest/run")
-def run_digest_now():
+def run_digest_now(uid: Uid):
     if not settings.email_configured and not settings.push_configured:
         raise HTTPException(409, "neither SMTP nor Web Push is configured")
     try:
-        return _digest_job()
+        return _digest_job(uid)
     except ValueError as exc:
         raise HTTPException(422, str(exc))
 
@@ -167,8 +240,8 @@ def push_key():
 
 
 @app.post("/api/v1/push/subscribe", status_code=201)
-def push_subscribe(sub: PushSubscription):
-    repo().save_push(sub)
+def push_subscribe(sub: PushSubscription, uid: Uid):
+    repo().save_push(sub, uid)
     return {"id": sub.id}
 
 
@@ -177,17 +250,20 @@ class Unsubscribe(BaseModel):
 
 
 @app.post("/api/v1/push/unsubscribe")
-def push_unsubscribe(req: Unsubscribe):
+def push_unsubscribe(req: Unsubscribe, uid: Uid):
     sub_id = PushSubscription(endpoint=req.endpoint, keys={"p256dh": "-", "auth": "-"}).id
+    if repo().push_owner(sub_id) != uid:
+        return {"removed": False}
     return {"removed": repo().delete_push(sub_id)}
 
 
 @app.post("/api/v1/push/test")
-def push_test():
+def push_test(uid: Uid):
     send = maybe_sender(settings)
     if send is None:
         raise HTTPException(409, "Web Push is not configured")
-    return broadcast(repo(), send, payload("Nima", "Οι ειδοποιήσεις λειτουργούν.", "/notifications", tag="test"))
+    return broadcast(repo(), send, payload("Nima", "Οι ειδοποιήσεις λειτουργούν.", "/notifications", tag="test"),
+                     user_id=uid)
 
 
 @app.get("/api/v1/topics")
@@ -236,31 +312,36 @@ class FollowRequest(BaseModel):
 
 
 @app.get("/api/v1/follows")
-def list_follows():
-    return [f.public() for f in repo().list_follows()]
+def list_follows(uid: Uid):
+    return [f.public() for f in repo().list_follows(uid)]
 
 
 @app.post("/api/v1/follows", status_code=201)
-def follow(req: FollowRequest):
+def follow(req: FollowRequest, uid: Uid):
     from .follow import FollowError, follow_event
 
     try:
-        return follow_event(repo(), embedder(), _get(req.briefing_id), req.section, req.event).public()
+        return follow_event(repo(), embedder(), _get(req.briefing_id), req.section, req.event, user_id=uid).public()
     except FollowError as exc:
         raise HTTPException(404, str(exc))
 
 
-@app.delete("/api/v1/follows/{follow_id}", status_code=204)
-def unfollow(follow_id: str):
-    if not repo().delete_follow(follow_id):
+def _own_follow(follow_id: str, uid: str):
+    f = repo().get_follow(follow_id)
+    if not f or f.user_id != uid:
         raise HTTPException(404, "not followed")
+    return f
+
+
+@app.delete("/api/v1/follows/{follow_id}", status_code=204)
+def unfollow(follow_id: str, uid: Uid):
+    _own_follow(follow_id, uid)
+    repo().delete_follow(follow_id)
 
 
 @app.post("/api/v1/follows/{follow_id}/seen")
-def mark_seen(follow_id: str):
-    f = repo().get_follow(follow_id)
-    if not f:
-        raise HTTPException(404, "not followed")
+def mark_seen(follow_id: str, uid: Uid):
+    f = _own_follow(follow_id, uid)
     for u in f.updates:
         u.seen = True
     repo().save_follow(f)
@@ -277,14 +358,15 @@ def jobs() -> JobRunner:
     return JobRunner()
 
 
-def _notify_ready(b: Briefing) -> None:
+def _notify_ready(b: Briefing, user_id: str = LOCAL_USER) -> None:
     n = b.stats.events_count
     body = f"{n} γεγονότα · Σύνοψη ΤΝ" if n else "Δεν βρέθηκαν γεγονότα για την περίοδο."
-    broadcast(repo(), maybe_sender(settings), payload("Το briefing είναι έτοιμο", body, f"/briefings/{b.id}", tag="briefing-ready"))
+    broadcast(repo(), maybe_sender(settings), payload("Το briefing είναι έτοιμο", body, f"/briefings/{b.id}", tag="briefing-ready"),
+              user_id=user_id)  # only the requester's devices
 
 
 @app.post("/api/v1/briefings/generate", status_code=202, response_model=Job)
-def generate(req: GenerateRequest):
+def generate(req: GenerateRequest, uid: Uid):
     """Starts generation in the background; poll GET /api/v1/jobs/{id}. Web Push on completion if configured."""
     topics = load_topics()
     if req.topic_ids and not {t.id for t in topics} & set(req.topic_ids):
@@ -295,7 +377,7 @@ def generate(req: GenerateRequest):
         return generate_briefing(r, model, emb, topics, hours=req.hours, topic_ids=req.topic_ids,
                                  cfg=settings, progress=progress)
 
-    return jobs().submit(work, on_done=_notify_ready)
+    return jobs().submit(work, on_done=lambda b: _notify_ready(b, uid))
 
 
 @app.get("/api/v1/jobs/{job_id}", response_model=Job)
@@ -393,7 +475,127 @@ def unsubscribe_confirm(token: str):
 def unsubscribe(token: str):
     # token in the query string for both the form and RFC 8058 one-click POST
     email = _unsub_email(token)
-    p = repo().get_preferences()
-    p.email.recipients = [r for r in p.email.recipients if r.lower() != email.lower()]
-    repo().save_preferences(p)
+    for uid in repo().preference_owners() or [LOCAL_USER]:
+        p = repo().get_preferences(uid)
+        kept = [r for r in p.email.recipients if r.lower() != email.lower()]
+        if kept != p.email.recipients:
+            p.email.recipients = kept
+            repo().save_preferences(p, uid)
     return _UNSUB_PAGE.format("<h1>Έγινε διαγραφή</h1><p>Η διεύθυνσή σας αφαιρέθηκε από τους παραλήπτες.</p>")
+
+
+# ---- Accounts: magic link, 2FA, GDPR ----
+
+def _auth_call(fn, *args):
+    try:
+        return fn(*args)
+    except AuthError as exc:
+        raise HTTPException(exc.status, exc.detail)
+
+
+def _cookie(resp: Response, name: str, value: str, max_age: int, path: str = "/") -> None:
+    resp.set_cookie(name, value, max_age=max_age, path=path, httponly=True, samesite="lax",
+                    secure=settings.public_url.startswith("https://"))
+
+
+def _ready() -> None:
+    if not settings.auth_on:
+        raise HTTPException(409, "accounts are off (AUTH_ENABLED)")
+    if settings.auth_missing:
+        raise HTTPException(503, f"accounts are on but not configured: set {', '.join(settings.auth_missing)}")
+
+
+class LoginRequest(BaseModel):
+    email: str = Field(pattern=r"^[^@\s<>,;]+@[^@\s<>,;]+\.[^@\s<>,;]+$", max_length=254)
+
+
+class VerifyRequest(BaseModel):
+    token: str = Field(min_length=20, max_length=200)
+
+
+class CodeRequest(BaseModel):
+    code: str = Field(default="", max_length=20)
+
+
+class DeleteRequest(CodeRequest):
+    confirm_email: str
+
+
+@app.get("/api/v1/auth/me")
+def auth_me(request: Request):
+    user = request.state.user
+    return {"auth_enabled": settings.auth_on, "user": user.public() if user else None}
+
+
+@app.post("/api/v1/auth/login", status_code=202)
+def auth_login(req: LoginRequest):
+    _ready()
+    _auth_call(auth().request_link, req.email)
+    # Same answer whether or not the address may sign in (no account enumeration)
+    return {"sent": True}
+
+
+@app.post("/api/v1/auth/verify")
+def auth_verify(req: VerifyRequest, response: Response):
+    _ready()
+    token, mfa = _auth_call(auth().verify_link, req.token)
+    if mfa:
+        _cookie(response, MFA_COOKIE, token, int(MFA_TTL.total_seconds()), path="/api/v1/auth")
+    else:
+        _cookie(response, SESSION_COOKIE, token, int(SESSION_TTL.total_seconds()))
+    return {"mfa_required": mfa}
+
+
+@app.post("/api/v1/auth/mfa")
+def auth_mfa(req: CodeRequest, request: Request, response: Response):
+    _ready()
+    pending = request.cookies.get(MFA_COOKIE)
+    if not pending:
+        raise HTTPException(401, "η σύνδεση έληξε, ζήτησε νέο σύνδεσμο")
+    token = _auth_call(auth().verify_mfa, pending, req.code)
+    response.delete_cookie(MFA_COOKIE, path="/api/v1/auth")
+    _cookie(response, SESSION_COOKIE, token, int(SESSION_TTL.total_seconds()))
+    return {"ok": True}
+
+
+@app.post("/api/v1/auth/logout")
+def auth_logout(request: Request, response: Response):
+    if settings.auth_on:
+        auth().logout(request.cookies.get(SESSION_COOKIE))
+    response.delete_cookie(SESSION_COOKIE, path="/")
+    return {"ok": True}
+
+
+@app.post("/api/v1/auth/totp/setup")
+def totp_setup(user: CurrentUser):
+    return _auth_call(auth().totp_setup, user)
+
+
+@app.post("/api/v1/auth/totp/enable")
+def totp_enable(req: CodeRequest, user: CurrentUser):
+    return {"recovery_codes": _auth_call(auth().totp_enable, user, req.code)}
+
+
+@app.post("/api/v1/auth/totp/disable")
+def totp_disable(req: CodeRequest, user: CurrentUser):
+    _auth_call(auth().totp_disable, user, req.code)
+    return {"ok": True}
+
+
+@app.post("/api/v1/auth/recovery-codes")
+def recovery_codes(req: CodeRequest, user: CurrentUser):
+    return {"recovery_codes": _auth_call(auth().regenerate_codes, user, req.code)}
+
+
+@app.get("/api/v1/auth/export")
+def auth_export(user: CurrentUser):
+    return user_export(repo(), user)
+
+
+@app.post("/api/v1/auth/delete")
+def auth_delete(req: DeleteRequest, user: CurrentUser, response: Response):
+    if req.confirm_email.strip().lower() != user.email:
+        raise HTTPException(422, "γράψε το email του λογαριασμού για επιβεβαίωση")
+    _auth_call(auth().delete_account, user, req.code)
+    response.delete_cookie(SESSION_COOKIE, path="/")
+    return {"deleted": True}

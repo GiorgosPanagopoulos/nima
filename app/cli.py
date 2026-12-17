@@ -127,16 +127,36 @@ def _digest_job():
         send = smtp_sender(settings)
     except EmailNotConfigured:
         send = None
-    return repo, lambda: run_digest(
+    return repo, lambda user_id: run_digest(
         repo, make_provider(settings), E5Embedder(settings.embedding_model), load_topics(), load_sources(),
-        settings, send, push=maybe_sender(settings),
+        settings, send, push=maybe_sender(settings), user_id=user_id,
     )
 
 
 def cmd_digest(_):
-    """Ingest, build the email briefing and send it now (for cron/launchd)."""
-    _, job = _digest_job()
-    print(json.dumps(job(), ensure_ascii=False))
+    """Ingest, build every user's email briefing and send it now (for cron/launchd)."""
+    from .auth import LOCAL_USER
+
+    repo, job = _digest_job()
+    for uid in repo.preference_owners() or [LOCAL_USER]:
+        print(json.dumps({"user": uid, **job(uid)}, ensure_ascii=False, default=str))
+
+
+def cmd_auth_claim(args):
+    """Move the local profile (preferences, follows, push) to an account, when switching accounts on."""
+    import uuid
+    from datetime import datetime, timezone
+
+    from .auth import LOCAL_USER, User, normalize_email
+    from .repo import MongoRepo
+
+    repo = MongoRepo(settings.mongo_uri, settings.mongo_db)
+    email = normalize_email(args.email)
+    user = repo.get_user_by_email(email)
+    if user is None:
+        user = User(id=uuid.uuid4().hex, email=email, created_at=datetime.now(timezone.utc))
+        repo.save_user(user)
+    print(json.dumps({"user": email, **repo.reassign_user_data(LOCAL_USER, user.id)}))
 
 
 def cmd_scheduler(_):
@@ -193,6 +213,9 @@ def main():
     sub.add_parser("digest").set_defaults(fn=cmd_digest)
     sub.add_parser("scheduler").set_defaults(fn=cmd_scheduler)
     sub.add_parser("vapid-keys").set_defaults(fn=cmd_vapid_keys)
+    a = sub.add_parser("auth-claim", help="give the local profile's data to an account")
+    a.add_argument("email")
+    a.set_defaults(fn=cmd_auth_claim)
     args = p.parse_args()
     args.fn(args)
 

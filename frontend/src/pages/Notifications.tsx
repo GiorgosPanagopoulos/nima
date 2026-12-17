@@ -3,6 +3,7 @@ import { Link } from "react-router";
 import { api } from "../api/client";
 import type { EmailPrefs } from "../api/types";
 import PushCard from "../components/PushCard";
+import { useAuth } from "../lib/auth";
 import { ErrorBox, Loading, SaveBadge, Toggle } from "../components/Status";
 import { TopicIcon } from "../lib/icons";
 import { DEV, useConfig } from "../lib/config";
@@ -16,6 +17,7 @@ export default function Notifications() {
   const cfg = useConfig();
   const topics = useAsync(() => api.topics(), []);
   const { prefs, error, save, update } = usePrefs();
+  const { user } = useAuth();
   const [draft, setDraft] = useState("");
   const [draftErr, setDraftErr] = useState<string>();
   const [run, setRun] = useState<{ busy: boolean; msg?: string; ok?: boolean }>({ busy: false });
@@ -79,6 +81,12 @@ export default function Notifications() {
           <Toggle checked={e.enabled} onChange={(v) => set({ enabled: v })} label="Προγραμματισμένο email" disabled={!canDeliver} />
         </Row>
 
+        {user ? (
+          // With accounts, mail goes only to the account's own verified address
+          <Row title="Στο email μου" hint={user.email}>
+            <Toggle checked={e.recipients.length > 0} onChange={(v) => set({ recipients: v ? [user.email] : [] })} label="Αποστολή στο email μου" />
+          </Row>
+        ) : (
         <div className="flex flex-col gap-2">
           <span className="tech-label">Παραλήπτες</span>
           <div className="flex flex-wrap gap-2">
@@ -102,6 +110,7 @@ export default function Notifications() {
           </form>
           {draftErr && <span className="text-sm text-high">{draftErr}</span>}
         </div>
+        )}
 
         <div className="flex flex-col gap-2">
           <span className="tech-label">Ώρες αποστολής ({cfg.data?.timezone ?? "Europe/Athens"})</span>

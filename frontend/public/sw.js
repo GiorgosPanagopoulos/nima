@@ -1,7 +1,9 @@
 // Nima service worker: offline app shell + last briefings. No third-party code.
 const VERSION = "nima-v2";
 const SHELL = ["/", "/manifest.webmanifest", "/icons/icon-192.png"];
-const API_CACHE = "nima-api-v1";
+const API_CACHE = "nima-api-v2"; // v2: drops per-user responses cached by v1
+// Per-user data never goes in the offline cache (shared devices, accounts)
+const PRIVATE = ["/api/v1/auth", "/api/v1/preferences", "/api/v1/follows", "/api/v1/push", "/api/v1/digest"];
 
 self.addEventListener("install", (e) => {
   e.waitUntil(caches.open(VERSION).then((c) => c.addAll(SHELL)).then(() => self.skipWaiting()));
@@ -23,6 +25,7 @@ self.addEventListener("fetch", (e) => {
   if (url.pathname.startsWith("/api/v1/jobs/")) return; // live progress, never cached
 
   // Briefings, topics, follows: network first, cached copy when offline
+  if (PRIVATE.some((p) => url.pathname.startsWith(p))) return;
   if (url.pathname.startsWith("/api/")) {
     e.respondWith(
       fetch(req)

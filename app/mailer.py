@@ -14,6 +14,9 @@ KIND = {"fact": "Γεγονός", "estimate": "Εκτίμηση", "commentary": 
 
 Sender = Callable[[EmailMessage], None]
 
+# Header marking transactional mail (login links): sent as is, without the briefing footer
+TRANSACTIONAL = "X-Nima-Transactional"
+
 
 class EmailNotConfigured(RuntimeError):
     pass
@@ -60,6 +63,10 @@ def build_message(b: Briefing, to: list[str], cfg: Settings) -> EmailMessage:
 def per_recipient(msg: EmailMessage, cfg: Settings) -> list[EmailMessage]:
     """One copy per recipient (recipients don't see each other), each with a privacy footer and,
     when public_url is set, a one-click unsubscribe link (GDPR Art. 21, RFC 8058)."""
+    if msg.get(TRANSACTIONAL):
+        m = copy.deepcopy(msg)
+        del m[TRANSACTIONAL]
+        return [m]
     to = [a for _, a in getaddresses([msg.get("To", "")]) if a]
     base = cfg.public_url.rstrip("/")
     out = []
