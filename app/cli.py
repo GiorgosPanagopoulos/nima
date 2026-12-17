@@ -61,7 +61,7 @@ def cmd_inspect(args):
 
     from .briefing import ensure_embeddings
     from .cluster import (
-        assign_topics,
+        topic_evidence,
         cluster_events,
         cluster_topics,
         effective_event_threshold,
@@ -86,9 +86,10 @@ def cmd_inspect(args):
     from .config import load_sources
 
     src_topics = {s.id: s.topics for s in load_sources() if s.topics}
-    hits = assign_topics(
+    hits, topic_sims = topic_evidence(
         arts, vecs, topics, tvecs, settings.topic_threshold, settings.topic_margin, settings.topic_gap, src_topics
     )
+    all_ids = [t.id for t in topics]
     thr = effective_event_threshold(vecs, settings.event_threshold)
 
     # similarity distributions, to calibrate thresholds for the embedding model in use
@@ -105,16 +106,23 @@ def cmd_inspect(args):
     clusters = sorted(
         cluster_events(arts, vecs, thr, same_source_penalty=settings.event_same_source_penalty), key=len, reverse=True
     )
-    print(f"{n} articles, {len(clusters)} clusters, {sum(1 for h in hits if not h)} without topic\n")
-    for idx in clusters[: args.top]:
+    ev_topics = [
+        cluster_topics(idx, hits, settings.topic_min_share, sims=topic_sims, topic_ids=all_ids,
+                       fallback=settings.topic_fallback)
+        for idx in clusters
+    ]
+    multi = [t for idx, t in zip(clusters, ev_topics) if len(idx) > 1]
+    print(f"{n} articles, {len(clusters)} clusters, {sum(1 for h in hits if not h)} articles without topic, "
+          f"{sum(1 for t in multi if not t)} of {len(multi)} multi-article events without topic\n")
+    for idx, ev_t in list(zip(clusters, ev_topics))[: args.top]:
         group = [arts[i] for i in idx]
         ind = independent_count(group, origin_groups(group, settings.near_dup_jaccard))
-        tids = sorted(cluster_topics(idx, hits, settings.topic_min_share))
+        tids = sorted(ev_t)
         sub = vecs[idx] @ vecs[idx].T
         mean = (sub.sum() - len(idx)) / max(len(idx) * (len(idx) - 1), 1)
         print(f"[{len(idx)} articles, {ind} independent, mean sim {mean:.3f}] topics={tids}")
         for i, a in zip(idx[:6], group[:6]):
-            print(f"   {a.source_name:<14} {a.title[:80]}  {hits[i]}")
+            print(f"   {a.source_name:<14} {a.title[:80]}  {sorted(hits[i])}")
         print()
 
 
