@@ -1,0 +1,487 @@
+{
+ "topics": [
+  {
+   "id": "general",
+   "name": "Γενικά",
+   "description": "Οι σημαντικότερες ειδήσεις της περιόδου από όλες τις θεματικές, με βάση τον αριθμό ανεξάρτητων πηγών.",
+   "keywords": [],
+   "match_all": true
+  },
+  {
+   "id": "greece",
+   "name": "Ελλάδα",
+   "description": "Ειδήσεις από την Ελλάδα, εσωτερική επικαιρότητα, Αθήνα, Θεσσαλονίκη, περιφέρειες, δήμοι, αστυνομία, δικαιοσύνη, καθημερινότητα.",
+   "keywords": [
+    "Ελλάδ",
+    "Αθήν",
+    "Θεσσαλονίκ",
+    "Περιφέρει",
+    "δήμαρχ",
+    "Πυροσβεστικ",
+    "ΕΛ.ΑΣ",
+    "αστυνομ",
+    "Κρήτ",
+    "Πειραι",
+    "Greece",
+    "Greek",
+    "Athens"
+   ],
+   "match_all": false
+  },
+  {
+   "id": "greek-politics",
+   "name": "Ελληνική Πολιτική",
+   "description": "Εσωτερική πολιτική σκηνή της Ελλάδας, κυβέρνηση, κόμματα, Βουλή, εκλογές και δημοσκοπήσεις.",
+   "keywords": [
+    "Βουλή",
+    "κυβέρνησ",
+    "πρωθυπουργ",
+    "αντιπολίτευσ",
+    "δημοσκόπησ",
+    "Μαξίμου"
+   ],
+   "match_all": false
+  },
+  {
+   "id": "international",
+   "name": "Διεθνή",
+   "description": "Διεθνής επικαιρότητα και διπλωματία, ΗΠΑ, Κίνα, Ρωσία, Ουκρανία, διεθνείς οργανισμοί, ΝΑΤΟ, ΟΗΕ.",
+   "keywords": [
+    "ΝΑΤΟ",
+    "ΟΗΕ",
+    "διπλωματ",
+    "ΥΠΕΞ",
+    "Λευκός Οίκος",
+    "Κρεμλίν",
+    "Ουκραν",
+    "Τραμπ",
+    "Πεκίν",
+    "NATO",
+    "United Nations",
+    "White House",
+    "Kremlin",
+    "Ukraine",
+    "diplomac"
+   ],
+   "match_all": false
+  },
+  {
+   "id": "defence",
+   "name": "Άμυνα και Ασφάλεια",
+   "description": "Ένοπλες Δυνάμεις, εξοπλιστικά προγράμματα, αμυντική βιομηχανία, στρατιωτικές ασκήσεις, εθνική ασφάλεια.",
+   "keywords": [
+    "ΓΕΕΘΑ",
+    "ΥΠΕΘΑ",
+    "Ένοπλες Δυνάμεις",
+    "εξοπλιστ",
+    "φρεγάτ",
+    "Πολεμικό Ναυτικό",
+    "Πολεμική Αεροπορία",
+    "F-35",
+    "Rafale",
+    "defense",
+    "defence",
+    "military",
+    "Pentagon",
+    "navy",
+    "missile",
+    "fighter jet"
+   ],
+   "match_all": false
+  },
+  {
+   "id": "greek-turkish",
+   "name": "Ελληνοτουρκικά",
+   "description": "Σχέσεις Ελλάδας και Τουρκίας, Αιγαίο, παραβιάσεις, NAVTEX, διάλογος και ένταση.",
+   "keywords": [
+    "Τουρκ",
+    "Άγκυρα",
+    "Ερντογάν",
+    "Φιντάν",
+    "NAVTEX",
+    "παραβιάσ",
+    "casus belli",
+    "γκρίζες ζώνες",
+    "Turkey",
+    "Turkish",
+    "Erdogan",
+    "Ankara",
+    "Aegean"
+   ],
+   "match_all": false
+  },
+  {
+   "id": "economy",
+   "name": "Οικονομία",
+   "description": "Ελληνική και διεθνής οικονομία, ανάπτυξη, πληθωρισμός, προϋπολογισμός, τράπεζες, αγορές.",
+   "keywords": [
+    "ΑΕΠ",
+    "πληθωρισμ",
+    "ομόλογ",
+    "Χρηματιστήρι",
+    "ΕΚΤ",
+    "προϋπολογισμ",
+    "φορολογ",
+    "inflation",
+    "GDP",
+    "ECB",
+    "interest rate",
+    "stock market"
+   ],
+   "match_all": false
+  },
+  {
+   "id": "energy",
+   "name": "Ενέργεια",
+   "description": "Ενεργειακή αγορά, φυσικό αέριο, ηλεκτρισμός, ανανεώσιμες πηγές, αγωγοί και διασυνδέσεις.",
+   "keywords": [
+    "ενεργει",
+    "φυσικό αέριο",
+    "LNG",
+    "ΔΕΗ",
+    "ηλεκτρικ",
+    "υδρογονάνθρακ",
+    "αγωγ",
+    "ηλεκτρική διασύνδεση",
+    "energy",
+    "natural gas",
+    "oil price",
+    "renewable"
+   ],
+   "match_all": false
+  },
+  {
+   "id": "tech-ai",
+   "name": "Τεχνολογία και AI",
+   "description": "Τεχνολογία, τεχνητή νοημοσύνη, ψηφιακός μετασχηματισμός, κυβερνοασφάλεια.",
+   "keywords": [
+    "τεχνητή νοημοσύνη",
+    "AI",
+    "ψηφιακ",
+    "κυβερνοεπίθεσ",
+    "κυβερνοασφάλει",
+    "OpenAI",
+    "Anthropic",
+    "artificial intelligence",
+    "OpenAI",
+    "Anthropic",
+    "cybersecurity",
+    "chip"
+   ],
+   "match_all": false
+  },
+  {
+   "id": "eu",
+   "name": "Ευρωπαϊκή Ένωση",
+   "description": "Θεσμοί και πολιτικές της Ευρωπαϊκής Ένωσης, Κομισιόν, Ευρωπαϊκό Συμβούλιο, Ευρωκοινοβούλιο.",
+   "keywords": [
+    "Κομισιόν",
+    "Ευρωπαϊκή Επιτροπή",
+    "Ευρωπαϊκό Συμβούλιο",
+    "Ευρωκοινοβούλι",
+    "Ευρωβουλ",
+    "Βρυξέλλ",
+    "ΕΕ",
+    "European Commission",
+    "European Union",
+    "Brussels",
+    "European Parliament"
+   ],
+   "match_all": false
+  },
+  {
+   "id": "migration",
+   "name": "Μεταναστευτικό",
+   "description": "Μεταναστευτικές ροές, άσυλο, πρόσφυγες, φύλαξη συνόρων.",
+   "keywords": [
+    "μεταναστ",
+    "πρόσφυγ",
+    "άσυλ",
+    "Frontex",
+    "λιμενικ",
+    "migrant",
+    "refugee",
+    "asylum"
+   ],
+   "match_all": false
+  },
+  {
+   "id": "balkans",
+   "name": "Βαλκάνια",
+   "description": "Εξελίξεις στα Βαλκάνια, Σερβία, Αλβανία, Βόρεια Μακεδονία, Βουλγαρία, Κόσοβο.",
+   "keywords": [
+    "Σερβ",
+    "Αλβαν",
+    "Βόρεια Μακεδονία",
+    "Σκόπι",
+    "Βουλγαρ",
+    "Κόσοβ",
+    "Βαλκάν"
+   ],
+   "match_all": false
+  },
+  {
+   "id": "middle-east",
+   "name": "Μέση Ανατολή",
+   "description": "Εξελίξεις στη Μέση Ανατολή, Ισραήλ, Γάζα, Ιράν, Λίβανος, Συρία.",
+   "keywords": [
+    "Ισραήλ",
+    "Γάζα",
+    "Ιράν",
+    "Λίβαν",
+    "Συρία",
+    "Χαμάς",
+    "Χεζμπολάχ",
+    "Μέση Ανατολή",
+    "Israel",
+    "Gaza",
+    "Iran",
+    "Lebanon",
+    "Syria",
+    "Hamas",
+    "Hezbollah"
+   ],
+   "match_all": false
+  },
+  {
+   "id": "society",
+   "name": "Κοινωνία",
+   "description": "Κοινωνικά θέματα, παιδεία, υγεία, δικαιοσύνη, καθημερινότητα πολιτών.",
+   "keywords": [],
+   "match_all": false
+  },
+  {
+   "id": "east-med-naval",
+   "name": "Ναυτική δραστηριότητα στην Ανατολική Μεσόγειο",
+   "description": "Ναυτικές κινήσεις, ερευνητικά σκάφη, ΑΟΖ, υφαλοκρηπίδα, θαλάσσιες ζώνες στην Ανατολική Μεσόγειο.",
+   "keywords": [
+    "Ανατολική Μεσόγει",
+    "ερευνητικ",
+    "Piri Reis",
+    "Oruc Reis",
+    "ΑΟΖ",
+    "υφαλοκρηπίδ",
+    "θαλάσσια πάρκα"
+   ],
+   "match_all": false
+  },
+  {
+   "id": "sports",
+   "name": "Αθλητικά",
+   "description": "Ποδόσφαιρο, μπάσκετ, Superleague, Euroleague, Εθνικές ομάδες, Ολυμπιακοί Αγώνες και αθλητικά γεγονότα.",
+   "keywords": [
+    "ποδόσφαιρ",
+    "μπάσκετ",
+    "Superleague",
+    "Euroleague",
+    "Εθνική ομάδα",
+    "Ολυμπιακ",
+    "ΠΑΟΚ",
+    "ΑΕΚ",
+    "Παναθηναϊκ",
+    "πρωτάθλημα",
+    "γκολ",
+    "προπονητ",
+    "football",
+    "basketball",
+    "Olympic"
+   ],
+   "match_all": false
+  },
+  {
+   "id": "health",
+   "name": "Υγεία",
+   "description": "Δημόσια υγεία, ΕΣΥ, νοσοκομεία, φάρμακα, ιατρική έρευνα και επιδημίες.",
+   "keywords": [
+    "ΕΣΥ",
+    "νοσοκομει",
+    "ΕΟΔΥ",
+    "ασθεν",
+    "εμβολι",
+    "φάρμακ",
+    "γιατρ",
+    "ΕΟΠΥΥ",
+    "πανδημ"
+   ],
+   "match_all": false
+  },
+  {
+   "id": "culture",
+   "name": "Πολιτισμός",
+   "description": "Πολιτισμός, τέχνες, θέατρο, κινηματογράφος, μουσική, βιβλίο, μουσεία και αρχαιότητες.",
+   "keywords": [
+    "θέατρ",
+    "κινηματογρ",
+    "ταινί",
+    "μουσικ",
+    "συναυλί",
+    "βιβλί",
+    "μουσεί",
+    "αρχαιολογ",
+    "πολιτισμ"
+   ],
+   "match_all": false
+  },
+  {
+   "id": "environment",
+   "name": "Περιβάλλον και Κλίμα",
+   "description": "Κλιματική αλλαγή, φυσικές καταστροφές, πυρκαγιές, πλημμύρες, σεισμοί, καιρός και περιβαλλοντική πολιτική.",
+   "keywords": [
+    "κλιματικ",
+    "πυρκαγι",
+    "πλημμύρ",
+    "σεισμ",
+    "κακοκαιρί",
+    "ΕΜΥ",
+    "περιβάλλον",
+    "ρύπαν",
+    "ανομβρί",
+    "climate",
+    "wildfire",
+    "earthquake",
+    "flood"
+   ],
+   "match_all": false
+  },
+  {
+   "id": "science",
+   "name": "Επιστήμη και Διάστημα",
+   "description": "Επιστημονική έρευνα, ανακαλύψεις, διάστημα, δορυφόροι, πανεπιστήμια και καινοτομία.",
+   "keywords": [
+    "επιστήμον",
+    "NASA",
+    "ESA",
+    "διάστημ",
+    "δορυφόρ",
+    "ανακάλυψ",
+    "πανεπιστήμι",
+    "space",
+    "scientists"
+   ],
+   "match_all": false
+  },
+  {
+   "id": "tourism-shipping",
+   "name": "Τουρισμός και Ναυτιλία",
+   "description": "Τουρισμός, αφίξεις, ξενοδοχεία, εμπορική ναυτιλία, λιμάνια και ακτοπλοΐα.",
+   "keywords": [
+    "τουρισμ",
+    "τουρίστ",
+    "αφίξεις",
+    "ξενοδοχ",
+    "ναυτιλ",
+    "εφοπλιστ",
+    "λιμάν",
+    "ακτοπλο",
+    "κρουαζιέρ"
+   ],
+   "match_all": false
+  }
+ ],
+ "sources": [
+  {
+   "id": "ertnews",
+   "name": "ΕΡΤ News",
+   "url": "https://www.ertnews.gr",
+   "feed_url": "https://www.ertnews.gr/feed/",
+   "enabled": true,
+   "lang": "el"
+  },
+  {
+   "id": "in",
+   "name": "in.gr",
+   "url": "https://www.in.gr",
+   "feed_url": "https://www.in.gr/feed/",
+   "enabled": true,
+   "lang": "el"
+  },
+  {
+   "id": "protothema",
+   "name": "Πρώτο Θέμα",
+   "url": "https://www.protothema.gr",
+   "feed_url": "https://www.protothema.gr/rss/",
+   "enabled": true,
+   "lang": "el"
+  },
+  {
+   "id": "naftemporiki",
+   "name": "Ναυτεμπορική",
+   "url": "https://www.naftemporiki.gr",
+   "feed_url": "https://www.naftemporiki.gr/feed/",
+   "enabled": true,
+   "lang": "el"
+  },
+  {
+   "id": "kathimerini",
+   "name": "Καθημερινή",
+   "url": "https://www.kathimerini.gr",
+   "feed_url": "https://www.kathimerini.gr/feed/",
+   "enabled": true,
+   "lang": "el"
+  },
+  {
+   "id": "cnngr",
+   "name": "CNN Greece",
+   "url": "https://www.cnn.gr",
+   "feed_url": "https://www.cnn.gr/?format=feed&type=rss",
+   "enabled": true,
+   "lang": "el"
+  },
+  {
+   "id": "bbc-world",
+   "name": "BBC World",
+   "url": "https://www.bbc.com/news/world",
+   "feed_url": "https://feeds.bbci.co.uk/news/world/rss.xml",
+   "enabled": true,
+   "lang": "en"
+  },
+  {
+   "id": "guardian-world",
+   "name": "The Guardian",
+   "url": "https://www.theguardian.com/world",
+   "feed_url": "https://www.theguardian.com/world/rss",
+   "enabled": true,
+   "lang": "en"
+  },
+  {
+   "id": "aljazeera",
+   "name": "Al Jazeera",
+   "url": "https://www.aljazeera.com",
+   "feed_url": "https://www.aljazeera.com/xml/rss/all.xml",
+   "enabled": true,
+   "lang": "en"
+  },
+  {
+   "id": "dw",
+   "name": "DW",
+   "url": "https://www.dw.com/en",
+   "feed_url": "https://rss.dw.com/rdf/rss-en-world",
+   "enabled": true,
+   "lang": "en"
+  },
+  {
+   "id": "politico-eu",
+   "name": "Politico Europe",
+   "url": "https://www.politico.eu",
+   "feed_url": "https://www.politico.eu/feed/",
+   "enabled": true,
+   "lang": "en"
+  },
+  {
+   "id": "defensenews",
+   "name": "Defense News",
+   "url": "https://www.defensenews.com",
+   "feed_url": "https://www.defensenews.com/arc/outboundfeeds/rss/",
+   "enabled": true,
+   "lang": "en"
+  },
+  {
+   "id": "arstechnica",
+   "name": "Ars Technica",
+   "url": "https://arstechnica.com",
+   "feed_url": "https://feeds.arstechnica.com/arstechnica/index",
+   "enabled": true,
+   "lang": "en"
+  }
+ ]
+}

@@ -1,6 +1,7 @@
 import { useState } from "react";
 import type { BriefingEvent } from "../api/types";
 import { fmtTime, latest } from "../lib/format";
+import { eventPhotos } from "../lib/photos";
 import { Chip, ImportanceBadge, KindBadge } from "./Badges";
 import EventImage from "./EventImage";
 import FollowButton from "./FollowButton";
@@ -55,7 +56,7 @@ export default function EventCard({ briefingId, section, event, topicId, default
 
       <div className="flex flex-wrap items-start gap-5">
         <div className={`transition-[flex-basis] duration-500 max-sm:basis-full ${open ? "basis-[360px]" : "basis-36"} shrink-0 grow-0`}>
-          <EventImage src={event.image?.image_url} href={event.image?.url} credit={event.image?.source_name} topicId={topicId} size={open ? "hero" : "thumb"} />
+          <EventImage photos={eventPhotos(event)} topicId={topicId} size={open ? "hero" : "thumb"} />
         </div>
         <div className="flex min-w-0 flex-[1_1_300px] flex-col gap-2">
           <h3 className={`m-0 font-semibold text-ink-strong transition-[font-size] duration-300 ${open ? "text-[22px]" : "text-lg"}`}>{s.title}</h3>

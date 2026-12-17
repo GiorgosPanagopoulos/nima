@@ -22,7 +22,7 @@
 ![Vite](https://img.shields.io/badge/Vite-8-646CFF?style=for-the-badge&logo=vite&logoColor=white)
 ![Tailwind CSS](https://img.shields.io/badge/Tailwind_CSS-v4-06B6D4?style=for-the-badge&logo=tailwindcss&logoColor=white)
 ![PWA](https://img.shields.io/badge/PWA-installable-5A0FC8?style=for-the-badge&logo=pwa&logoColor=white)
-![Tests](https://img.shields.io/badge/tests-36_passing-2E7D4F?style=for-the-badge&logo=pytest&logoColor=white)
+![Tests](https://img.shields.io/badge/tests-44_passing-2E7D4F?style=for-the-badge&logo=pytest&logoColor=white)
 
 </div>
 
@@ -32,7 +32,7 @@ Nima (Νήμα, "thread") reads Greek and international news sites through RSS, 
 
 It runs with the Claude API, or fully locally with Ollama or vLLM and local embeddings, so no article text has to leave your machine.
 
-> Screenshots below use sample data.
+> Screenshots below use sample data and freely licensed photos from Wikimedia Commons ([credits](docs/screenshots/CREDITS.md)).
 
 <div align="center">
 <img src="docs/screenshots/briefing.png" alt="Briefing" width="900"/>
@@ -78,15 +78,20 @@ It runs with the Claude API, or fully locally with Ollama or vLLM and local embe
 <td><img src="docs/screenshots/notifications.png" alt="Notifications"/><br/><sub><b>Notifications.</b> Email schedule, recipients, topics, follow alerts.</sub></td>
 <td><img src="docs/screenshots/light.png" alt="Light theme"/><br/><sub><b>Light theme.</b></sub></td>
 </tr>
+<tr>
+<td colspan="2"><img src="docs/screenshots/light-event.png" alt="Event card, light theme"/><br/><sub><b>Event card in the light theme.</b></sub></td>
+</tr>
 </table>
 
 <div align="center">
-<img src="docs/screenshots/mobile-briefing.png" alt="Mobile briefing" width="260"/>
+<img src="docs/screenshots/mobile-briefing.png" alt="Mobile briefing" width="200"/>
 &nbsp;
-<img src="docs/screenshots/mobile-topics.png" alt="Mobile topics" width="260"/>
+<img src="docs/screenshots/mobile-event.png" alt="Mobile event card" width="200"/>
 &nbsp;
-<img src="docs/screenshots/mobile-following.png" alt="Mobile following" width="260"/>
-<br/><sub>Installable mobile app (PWA)</sub>
+<img src="docs/screenshots/mobile-following.png" alt="Mobile following" width="200"/>
+&nbsp;
+<img src="docs/screenshots/mobile-light.png" alt="Mobile, light theme" width="200"/>
+<br/><sub>Installable mobile app (PWA), dark and light</sub>
 </div>
 
 ---
@@ -282,7 +287,7 @@ Interactive docs: `http://localhost:8000/docs`.
 ## 🧪 Tests
 
 ```bash
-pytest -q        # 27 tests, no network, no LLM, no MongoDB needed
+pytest -q        # 44 tests, no network, no LLM, no MongoDB needed
 ```
 
 The tests cover feed parsing and URL canonicalisation, accent-insensitive keyword stems, wire-copy detection, clustering, rejection of invented citation ids, synthesis retries, end-to-end briefing generation with a fake LLM and embedder, the `og:image` fallback, the `Γενικά` topic, preference validation, email rendering (text and HTML, no script), the once-per-slot scheduler, follow matching and alerts, and the preferences, email and follow API endpoints.

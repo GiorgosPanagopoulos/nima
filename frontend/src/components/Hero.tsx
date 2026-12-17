@@ -1,17 +1,19 @@
 import type { BriefingEvent } from "../api/types";
 import { TopicIcon } from "../lib/icons";
+import { eventPhotos, usePhoto } from "../lib/photos";
 import { ImportanceBadge } from "./Badges";
 
 /** Top story of the briefing: large photo with gradient overlay. */
 export default function Hero({ event, topicId, topicName, onOpen }: {
   event: BriefingEvent; topicId: string; topicName: string; onOpen: () => void;
 }) {
-  const img = event.image?.image_url;
+  const { photo, onError } = usePhoto(eventPhotos(event));
+  const img = photo?.image_url;
   return (
     <section className="rise group relative isolate overflow-hidden rounded-2xl border border-line" aria-label="Κορυφαία είδηση">
       {img ? (
-        <img src={img} alt="" referrerPolicy="no-referrer" className="absolute inset-0 -z-10 h-full w-full object-cover transition-transform duration-[1.5s] ease-out group-hover:scale-105"
-          onError={(e) => (e.currentTarget.style.display = "none")} />
+        <img key={img} src={img} alt="" referrerPolicy="no-referrer" className="absolute inset-0 -z-10 h-full w-full object-cover transition-transform duration-[1.5s] ease-out group-hover:scale-105"
+          onError={onError} />
       ) : (
         <div className="absolute inset-0 -z-10 flex items-center justify-end bg-gradient-to-br from-[#16213a] via-[#0e1626] to-[#2a230c] pr-10 text-gold/25" aria-hidden>
           <TopicIcon id={topicId} className="size-48" />
@@ -27,7 +29,7 @@ export default function Hero({ event, topicId, topicName, onOpen }: {
         <p className="m-0 line-clamp-2 max-w-3xl text-[15px] text-[#d5dbe6]">{event.synthesis.summary}</p>
         <div className="flex flex-wrap items-center gap-4">
           <button onClick={onOpen} className="btn-primary">Διάβασε περισσότερα</button>
-          {event.image && img && <span className="font-mono text-[11px] text-[#b8c2d3]">Φωτ.: {event.image.source_name}</span>}
+          {photo?.source_name && <span className="font-mono text-[11px] text-[#b8c2d3]">Φωτ.: {photo.source_name}</span>}
         </div>
       </div>
     </section>

@@ -162,3 +162,14 @@ def _topics():
     from app.config import load_topics
 
     return load_topics()
+
+
+def test_feed_image_skips_http_and_accepts_protocol_relative():
+    rss = """<?xml version="1.0"?><rss version="2.0" xmlns:media="http://search.yahoo.com/mrss/"><channel><title>X</title>
+<item><title>Α</title><link>https://x.gr/1</link><media:thumbnail url="http://x.gr/insecure.jpg"/>
+<description>&lt;img src="https://x.gr/ok.jpg"&gt;</description></item>
+<item><title>Β</title><link>https://x.gr/2</link><description>&lt;img src="//cdn.x.gr/p.jpg"&gt;</description></item>
+<item><title>Γ</title><link>https://x.gr/3</link><description>&lt;img src="http://x.gr/only.jpg"&gt;</description></item>
+</channel></rss>"""
+    arts = parse_feed(rss, Source(id="x", name="X", url="https://x.gr", feed_url="f"), now=NOW)
+    assert [a.image_url for a in arts] == ["https://x.gr/ok.jpg", "https://cdn.x.gr/p.jpg", None]
