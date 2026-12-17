@@ -144,6 +144,35 @@ class Briefing(_Doc):
     errors: list[str] = []
 
 
+_RANK = {"high": 2, "medium": 1, "low": 0}
+
+# Fields list_briefings needs from each briefing to build its cover
+COVER_FIELDS = (
+    "sections.topic_name",
+    "sections.events.synthesis.title",
+    "sections.events.synthesis.importance",
+    "sections.events.independent_sources",
+    "sections.events.image.image_url",
+    "sections.events.sources.image_url",
+)
+
+
+def briefing_cover(sections: list[dict]) -> dict | None:
+    """Top event (same ranking as the briefing page) and the first photo found, for the briefings list."""
+    events = [(s, e) for s in sections for e in s.get("events", [])]
+    if not events:
+        return None
+    s, e = max(events, key=lambda x: (_RANK.get(x[1]["synthesis"].get("importance"), 0), x[1].get("independent_sources", 0)))
+    imgs = [(e.get("image") or {}).get("image_url")] + [r.get("image_url") for r in e.get("sources", [])]
+    imgs += [(o.get("image") or {}).get("image_url") for _, o in events]
+    return {
+        "title": e["synthesis"]["title"],
+        "topic_name": s["topic_name"],
+        "importance": e["synthesis"].get("importance", "medium"),
+        "image_url": next((u for u in imgs if u), None),
+    }
+
+
 # ---- User preferences (one document per account; "default" when accounts are off) ----
 
 HHMM = r"^([01]\d|2[0-3]):[0-5]\d$"

@@ -6,7 +6,7 @@ import numpy as np
 import pytest
 
 from app.config import Settings
-from app.models import Article
+from app.models import Article, briefing_cover
 from app.text import fold
 
 NOW = datetime(2026, 12, 10, 10, 0, tzinfo=timezone.utc)
@@ -56,7 +56,8 @@ class MemRepo:
         return self.briefings.get(briefing_id)
 
     def list_briefings(self, limit=50):
-        return [{"id": b.id, "title": b.title, "created_at": b.created_at, "stats": b.stats.model_dump(), "type": b.type}
+        return [{"id": b.id, "title": b.title, "created_at": b.created_at, "stats": b.stats.model_dump(), "type": b.type,
+                 "cover": briefing_cover(b.model_dump()["sections"])}
                 for b in sorted(self.briefings.values(), key=lambda b: b.created_at, reverse=True)[:limit]]
 
     def save_push(self, sub, user_id="default"):

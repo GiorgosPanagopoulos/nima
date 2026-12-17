@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { Link, useParams } from "react-router";
 import { api, ApiError } from "../api/client";
 import type { Briefing } from "../api/types";
@@ -12,6 +12,7 @@ import StatTile from "../components/StatTile";
 import { ErrorBox, Loading } from "../components/Status";
 import { fmtDateTime, hoursBetween } from "../lib/format";
 import { Icon, TopicIcon } from "../lib/icons";
+import { eventAnchor as anchor, rankedEvents } from "../lib/rank";
 import { useAsync } from "../lib/useAsync";
 import NotFound from "./NotFound";
 import Page from "./Page";
@@ -39,11 +40,12 @@ function BriefingView({ b, onChange }: { b: Briefing; onChange: (b: Briefing) =>
     [b],
   );
   const shown = tab === ALL ? b.sections : b.sections.filter((s) => s.topic_id === tab);
-  const rank = { high: 2, medium: 1, low: 0 } as const;
-  const top = b.sections
-    .flatMap((s, si) => s.events.map((e, ei) => ({ e, si, ei, s })))
-    .sort((x, y) => rank[y.e.synthesis.importance] - rank[x.e.synthesis.importance] || y.e.independent_sources - x.e.independent_sources)[0];
-  const anchor = (si: number, ei: number) => `ev-${si}-${ei}`;
+  const top = rankedEvents(b)[0];
+  // Links from the briefings list point at a story (#ev-1-0)
+  useEffect(() => {
+    const id = decodeURIComponent(location.hash.slice(1));
+    if (id) requestAnimationFrame(() => document.getElementById(id)?.scrollIntoView({ block: "start" }));
+  }, [b.id]);
   const openTop = () => {
     if (!top) return;
     setTab(ALL);

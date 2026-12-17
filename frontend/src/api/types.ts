@@ -57,7 +57,8 @@ export interface Briefing {
   errors: string[];
 }
 
-export type BriefingSummary = Pick<Briefing, "id" | "title" | "created_at" | "stats" | "type">;
+export interface BriefingCover { title: string; topic_name: string; importance: Importance; image_url: string | null }
+export type BriefingSummary = Pick<Briefing, "id" | "title" | "created_at" | "stats" | "type"> & { cover?: BriefingCover | null };
 
 export type JobStage = "queued" | "collect" | "embed" | "group" | "write" | "save" | "done";
 export interface BriefingJob {

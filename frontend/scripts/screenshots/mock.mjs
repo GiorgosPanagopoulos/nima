@@ -289,10 +289,18 @@ export const briefing = {
   errors: [],
 };
 
+const cover = (ev, topic_name, img) => ({
+  title: ev.synthesis.title,
+  topic_name,
+  importance: ev.synthesis.importance,
+  image_url: img ? photo(img) : ev.image?.image_url ?? null,
+});
+
 export const briefings = [
-  { id: briefing.id, title: briefing.title, created_at: briefing.created_at, stats: briefing.stats, type: "scheduled" },
-  { id: "s2", title: "Ενημέρωση 16/12/2026 18:00", created_at: "2026-12-16T16:00:00Z", stats: { articles_count: 51, events_count: 10, sources_count: 10 }, type: "scheduled" },
-  { id: "s3", title: "Ενημέρωση 16/12/2026 08:00", created_at: "2026-12-16T06:00:00Z", stats: { articles_count: 47, events_count: 9, sources_count: 11 }, type: "scheduled" },
+  { id: briefing.id, title: briefing.title, created_at: briefing.created_at, stats: briefing.stats, type: "scheduled", cover: cover(summit, "Γενικά") },
+  { id: "s2", title: "Ενημέρωση 16/12/2026 18:00", created_at: "2026-12-16T16:00:00Z", stats: { articles_count: 51, events_count: 10, sources_count: 10 }, type: "scheduled", cover: cover(ecb, "Οικονομία", "ecb") },
+  { id: "s3", title: "Ενημέρωση 16/12/2026 08:00", created_at: "2026-12-16T06:00:00Z", stats: { articles_count: 47, events_count: 9, sources_count: 11 }, type: "scheduled", cover: cover(storm, "Ελλάδα", "storm") },
+  { id: "s4", title: "Ενημέρωση 15/12/2026 18:00", created_at: "2026-12-15T16:00:00Z", stats: { articles_count: 44, events_count: 8, sources_count: 9 }, type: "manual", cover: cover(lng, "Ενέργεια", "lng") },
 ];
 
 const update = (source_name, title, time, img, seen) => ({

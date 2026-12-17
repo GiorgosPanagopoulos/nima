@@ -3,7 +3,7 @@ from datetime import datetime
 from pymongo import DESCENDING, MongoClient, UpdateOne
 
 from .auth import LOCAL_USER, User
-from .models import Article, Briefing, FollowedStory, Preferences, PushSubscription
+from .models import COVER_FIELDS, Article, Briefing, FollowedStory, Preferences, PushSubscription, briefing_cover
 
 def _owner(user_id: str) -> dict:
     # documents written before accounts have no user_id and belong to the local profile
@@ -52,10 +52,12 @@ class MongoRepo:
         return Briefing.from_doc(d) if d else None
 
     def list_briefings(self, limit: int = 50) -> list[dict]:
-        cur = self.db.briefings.find(
-            {}, {"title": 1, "created_at": 1, "stats": 1, "type": 1}
-        ).sort("created_at", -1).limit(limit)
-        return [{**d, "id": d.pop("_id")} for d in cur]
+        fields = dict.fromkeys(("title", "created_at", "stats", "type", *COVER_FIELDS), 1)
+        cur = self.db.briefings.find({}, fields).sort("created_at", -1).limit(limit)
+        return [
+            {"id": d.pop("_id"), "cover": briefing_cover(d.pop("sections", [])), **d}
+            for d in cur
+        ]
 
     def get_preferences(self, user_id: str = LOCAL_USER) -> Preferences:
         d = self.db.preferences.find_one({"_id": user_id}) or {}
