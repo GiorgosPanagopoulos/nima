@@ -109,7 +109,7 @@ def build_alert(stories: list[tuple[FollowedStory, list[StoryUpdate]]], to: list
     text, html = [], ["<div style='font-family:system-ui,sans-serif;max-width:640px'>"]
     for f, ups in stories:
         text += [f"■ {f.title}"] + [f"  - {u.source_name}: {u.title}\n    {u.url}" for u in ups] + [""]
-        html.append(f"<h3 style='color:#0f2a4a;border-bottom:2px solid #c9a227'>{escape(f.title)}</h3><ul>")
+        html.append(f"<h3 style='color:#0a2427;border-bottom:2px solid #d9462a'>{escape(f.title)}</h3><ul>")
         html += [
             f"<li><strong>{escape(u.source_name)}</strong> · <a href='{escape(u.url)}'>{escape(u.title)}</a></li>"
             for u in ups

@@ -37,9 +37,9 @@ export default function JobToast() {
   if (job) {
     return (
       <Link to="/new" className={`${box} text-ink hover:no-underline`} aria-live="polite">
-        <span className="size-4 shrink-0 animate-spin rounded-full border-2 border-line-strong border-t-gold" aria-hidden />
+        <span className="size-4 shrink-0 animate-spin rounded-full border-2 border-line-strong border-t-accent" aria-hidden />
         <span>{friendlyStatus(job).title}</span>
-        <span className="ml-auto font-mono text-xs text-gold tabular-nums">{job.percent}%</span>
+        <span className="ml-auto font-mono text-xs text-accent tabular-nums">{job.percent}%</span>
       </Link>
     );
   }

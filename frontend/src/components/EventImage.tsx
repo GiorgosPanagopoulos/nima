@@ -14,8 +14,8 @@ export default function EventImage({ photos, topicId, size }: Props) {
 
   if (!photo) {
     return (
-      <div className={`${box} relative flex items-center justify-center overflow-hidden rounded-lg border border-line bg-gradient-to-br from-chip via-inset to-[#16213a] text-gold/70`} aria-hidden>
-        <div className="absolute inset-0 bg-[radial-gradient(circle_at_30%_20%,rgb(201_162_39/.18),transparent_60%)]" />
+      <div className={`${box} relative flex items-center justify-center overflow-hidden rounded-lg border border-line bg-gradient-to-br from-chip via-inset to-[#0f3b40] text-accent/70`} aria-hidden>
+        <div className="absolute inset-0 bg-[radial-gradient(circle_at_30%_20%,color-mix(in_oklab,var(--color-accent)_18%,transparent),transparent_60%)]" />
         <TopicIcon id={topicId} className={size === "thumb" ? "size-8" : "size-14"} />
       </div>
     );

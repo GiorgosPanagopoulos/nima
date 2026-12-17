@@ -93,7 +93,7 @@ export default function Ask() {
             placeholder="π.χ. Τι έγινε με τα ελληνοτουρκικά αυτή την εβδομάδα;"
             maxLength={500}
             autoFocus
-            className="h-12 min-w-0 flex-[1_1_360px] rounded-lg border border-line-strong bg-inset px-4 text-[15px] text-ink placeholder:text-ink-muted focus:border-gold focus:outline-none"
+            className="h-12 min-w-0 flex-[1_1_360px] rounded-lg border border-line-strong bg-inset px-4 text-[15px] text-ink placeholder:text-ink-muted focus:border-accent focus:outline-none"
           />
           <button type="submit" className="btn-primary h-12 px-6" disabled={draft.trim().length < 3 || busy}>
             {busy ? "Αναζήτηση…" : "Ρώτα"}
@@ -108,7 +108,7 @@ export default function Ask() {
               role="radio"
               aria-checked={hours === p.h}
               onClick={() => (q ? run(q, p.h) : setParams({ h: String(p.h) }))}
-              className={`h-9 rounded-lg px-3 ${hours === p.h ? "border-2 border-gold text-ink-strong" : "border border-line-strong text-ink-soft hover:border-ink-muted"}`}
+              className={`h-9 rounded-lg px-3 ${hours === p.h ? "border-2 border-accent text-ink-strong" : "border border-line-strong text-ink-soft hover:border-ink-muted"}`}
             >
               {p.label}
             </button>
@@ -153,7 +153,7 @@ function Suggestions({ items, recent, onPick }: { items: string[]; recent: boole
 function Thinking() {
   return (
     <div role="status" className="card flex items-center gap-3 p-6 text-sm text-ink-soft">
-      <span className="size-5 animate-spin rounded-full border-2 border-line-strong border-t-gold" aria-hidden />
+      <span className="size-5 animate-spin rounded-full border-2 border-line-strong border-t-accent" aria-hidden />
       Διαβάζω τα σχετικά άρθρα και συνθέτω απάντηση…
     </div>
   );

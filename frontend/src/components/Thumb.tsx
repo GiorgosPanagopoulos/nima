@@ -10,7 +10,7 @@ export default function Thumb({ photos, topicId = "", className = "" }: { photos
         <img key={photo.image_url} src={photo.image_url} alt="" loading="lazy" referrerPolicy="no-referrer" onError={onError}
           className="h-full w-full object-cover transition-transform duration-700 group-hover:scale-105" />
       ) : (
-        <span className="flex h-full w-full items-center justify-center bg-gradient-to-br from-chip via-inset to-[#16213a] text-gold/70">
+        <span className="flex h-full w-full items-center justify-center bg-gradient-to-br from-chip via-inset to-[#0f3b40] text-accent/70">
           <TopicIcon id={topicId} className="size-6" />
         </span>
       )}

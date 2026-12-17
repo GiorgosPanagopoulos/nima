@@ -104,7 +104,7 @@ export default function Notifications() {
               onChange={(ev) => setDraft(ev.target.value)}
               placeholder="name@example.com"
               aria-label="Νέος παραλήπτης"
-              className="h-10 min-w-[240px] flex-1 rounded-lg border border-line-strong bg-bg px-3 text-sm text-ink focus:border-gold"
+              className="h-10 min-w-[240px] flex-1 rounded-lg border border-line-strong bg-bg px-3 text-sm text-ink focus:border-accent"
             />
             <button className="btn-secondary h-10" disabled={!draft.trim()}>Προσθήκη</button>
           </form>
@@ -166,7 +166,7 @@ export default function Notifications() {
                   disabled={!custom}
                   aria-pressed={on}
                   onClick={() => set({ topic_ids: on ? [...emailTopics].filter((x) => x !== t.id) : [...emailTopics, t.id] })}
-                  className={`inline-flex h-9 items-center gap-2 rounded-full border px-3 text-sm transition-all disabled:cursor-default ${on ? "border-gold/70 bg-gold/10 text-ink" : "border-line-strong text-ink-muted hover:border-gold/50"}`}
+                  className={`inline-flex h-9 items-center gap-2 rounded-full border px-3 text-sm transition-all disabled:cursor-default ${on ? "border-accent/70 bg-accent/10 text-ink" : "border-line-strong text-ink-muted hover:border-accent/50"}`}
                 >
                   <TopicIcon id={t.id} className="size-4" /> {t.name}
                 </button>

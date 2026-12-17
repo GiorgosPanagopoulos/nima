@@ -56,7 +56,7 @@ export default function Following() {
             <div className="flex min-w-0 flex-[1_1_300px] flex-col gap-1.5">
               <div className="tech-label flex flex-wrap items-center gap-2">
                 Από {fmtDateTime(f.created_at)} · Έλεγχος {fmtTime(f.last_checked_at)}
-                {f.unseen > 0 && <span className="pill bg-gold text-bg">{f.unseen} νέα</span>}
+                {f.unseen > 0 && <span className="pill bg-accent text-bg">{f.unseen} νέα</span>}
               </div>
               <h2 className="m-0 text-lg font-semibold text-ink-strong">{f.title}</h2>
               <p className="m-0 line-clamp-2 text-sm text-ink-soft">{f.summary}</p>
@@ -71,11 +71,11 @@ export default function Following() {
             <ol className="relative m-0 ml-2 flex list-none flex-col gap-3 border-l border-line-strong p-0 pl-6 pt-1" aria-label="Χρονολόγιο εξελίξεων">
               {[...f.updates].reverse().map((u, k) => (
                 <li key={u.article_id} className="rise relative flex items-start gap-3 text-sm" style={{ "--i": k } as React.CSSProperties}>
-                  <span className={`absolute top-1.5 -left-[31px] size-3 rounded-full border-2 border-card ${u.seen ? "bg-line-strong" : "bg-gold shadow-[0_0_10px_rgb(201_162_39)]"}`} aria-hidden />
+                  <span className={`absolute top-1.5 -left-[31px] size-3 rounded-full border-2 border-card ${u.seen ? "bg-line-strong" : "bg-accent shadow-[0_0_10px_color-mix(in_oklab,var(--color-accent)_100%,transparent)]"}`} aria-hidden />
                   {u.image_url && <img src={u.image_url} alt="" loading="lazy" referrerPolicy="no-referrer" className="h-12 w-[72px] shrink-0 rounded-md object-cover" onError={(e) => e.currentTarget.remove()} />}
                   <span className="min-w-0">
                     <span className="block font-mono text-xs text-ink-muted">
-                      {fmtDateTime(u.published_at)}{!u.seen && <span className="ml-2 text-gold">ΝΕΟ</span>}
+                      {fmtDateTime(u.published_at)}{!u.seen && <span className="ml-2 text-accent">ΝΕΟ</span>}
                     </span>
                     <strong>{u.source_name}</strong> · <a href={u.url} target="_blank" rel="noopener noreferrer">{u.title}</a>
                   </span>

@@ -1,5 +1,5 @@
 // Nima service worker: offline app shell + last briefings. No third-party code.
-const VERSION = "nima-v2";
+const VERSION = "nima-v3"; // v3: Aegean palette icons
 const SHELL = ["/", "/manifest.webmanifest", "/icons/icon-192.png"];
 const API_CACHE = "nima-api-v2"; // v2: drops per-user responses cached by v1
 // Per-user data never goes in the offline cache (shared devices, accounts)

@@ -43,14 +43,14 @@ export default function Topics() {
                 onClick={() => toggle(t.id)}
                 style={{ "--i": i } as React.CSSProperties}
                 className={`rise group relative flex flex-col gap-2 overflow-hidden rounded-xl border p-5 text-left transition-all duration-300 hover:-translate-y-1 ${
-                  on ? "border-gold/70 bg-gold/[.07] shadow-[0_8px_30px_-12px_rgb(201_162_39/.5)]" : "border-line bg-card hover:border-line-strong"
+                  on ? "border-accent/70 bg-accent/[.07] shadow-[0_8px_30px_-12px_color-mix(in_oklab,var(--color-accent)_50%,transparent)]" : "border-line bg-card hover:border-line-strong"
                 }`}
               >
                 <span className="flex items-center justify-between">
-                  <span className={`flex size-10 items-center justify-center rounded-lg border transition-colors ${on ? "border-gold bg-gold text-bg" : "border-line-strong bg-chip text-ink-soft group-hover:text-gold"}`}>
+                  <span className={`flex size-10 items-center justify-center rounded-lg border transition-colors ${on ? "border-accent bg-accent text-bg" : "border-line-strong bg-chip text-ink-soft group-hover:text-accent"}`}>
                     <TopicIcon id={t.id} className="size-5" />
                   </span>
-                  <span className={`flex size-6 items-center justify-center rounded-full border transition-all ${on ? "border-gold bg-gold text-bg" : "border-line-strong"}`}>
+                  <span className={`flex size-6 items-center justify-center rounded-full border transition-all ${on ? "border-accent bg-accent text-bg" : "border-line-strong"}`}>
                     {on && <svg viewBox="0 0 24 24" className="pop size-3.5" fill="none" stroke="currentColor" strokeWidth={3} aria-hidden><path d="M5 12l5 5 9-10" /></svg>}
                   </span>
                 </span>

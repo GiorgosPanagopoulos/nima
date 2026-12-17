@@ -6,7 +6,7 @@ import { useAuth } from "../lib/auth";
 import { Icon } from "../lib/icons";
 import Page, { Title } from "./Page";
 
-const input = "h-10 rounded-lg border border-line-strong bg-bg px-3 text-sm text-ink focus:border-gold";
+const input = "h-10 rounded-lg border border-line-strong bg-bg px-3 text-sm text-ink focus:border-accent";
 
 function download(name: string, text: string, type = "text/plain") {
   const url = URL.createObjectURL(new Blob([text], { type }));
@@ -61,7 +61,7 @@ function TwoFactor() {
       <div className="flex items-start justify-between gap-4">
         <div className="flex flex-col gap-0.5">
           <span className="flex items-center gap-2 text-[15px] font-semibold text-ink-strong">
-            <Icon name="lock" className="size-4 text-gold" /> Επαλήθευση σε δύο βήματα
+            <Icon name="lock" className="size-4 text-accent" /> Επαλήθευση σε δύο βήματα
           </span>
           <span className="text-[13px] text-ink-muted">
             Μετά τον σύνδεσμο στο email, ζητά και κωδικό από Google Authenticator ή άλλη εφαρμογή TOTP.
@@ -190,7 +190,7 @@ export default function Account() {
       {user && (
         <>
           <section className="card rise flex items-center gap-3 p-6" style={{ "--i": 0 } as React.CSSProperties}>
-            <span className="flex size-10 items-center justify-center rounded-full bg-gold/15 text-gold"><Icon name="user" /></span>
+            <span className="flex size-10 items-center justify-center rounded-full bg-accent/15 text-accent"><Icon name="user" /></span>
             <div className="flex flex-col">
               <span className="font-semibold text-ink-strong">{user.email}</span>
               <span className="text-xs text-ink-muted">Σύνδεση με σύνδεσμο στο email</span>

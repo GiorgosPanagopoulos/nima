@@ -14,7 +14,7 @@ const NAV = [
 
 function Badge({ n }: { n: number }) {
   if (!n) return null;
-  return <span key={n} className="pop rounded-full bg-gold px-1.5 font-mono text-[11px] leading-[18px] font-bold text-bg">{n > 99 ? "99+" : n}</span>;
+  return <span key={n} className="pop rounded-full bg-accent px-1.5 font-mono text-[11px] leading-[18px] font-bold text-bg">{n > 99 ? "99+" : n}</span>;
 }
 
 function ThemeButton({ className = "" }: { className?: string }) {
@@ -26,7 +26,7 @@ function ThemeButton({ className = "" }: { className?: string }) {
       onClick={toggle}
       aria-label={light ? "Σκούρο θέμα" : "Φωτεινό θέμα"}
       title={light ? "Σκούρο θέμα" : "Φωτεινό θέμα"}
-      className={`flex size-11 items-center justify-center rounded-lg text-ink-soft transition-colors hover:bg-ink/5 hover:text-gold ${className}`}
+      className={`flex size-11 items-center justify-center rounded-lg text-ink-soft transition-colors hover:bg-ink/5 hover:text-accent ${className}`}
     >
       <svg viewBox="0 0 24 24" className="size-5" fill="none" stroke="currentColor" strokeWidth={1.8} strokeLinecap="round" aria-hidden>
         {light
@@ -65,14 +65,14 @@ export default function Layout() {
             to={n.to}
             className={({ isActive }) =>
               `group relative flex min-h-11 items-center gap-3 rounded-lg px-3 transition-colors hover:no-underline ${
-                isActive ? "bg-gold/15 font-semibold text-ink-strong" : "text-ink hover:bg-ink/5 hover:text-ink-strong"
+                isActive ? "bg-accent/15 font-semibold text-ink-strong" : "text-ink hover:bg-ink/5 hover:text-ink-strong"
               }`
             }
           >
             {({ isActive }) => (
               <>
-                <span className={`absolute top-2 bottom-2 left-0 w-0.5 rounded-full bg-gold transition-all duration-300 ${isActive ? "opacity-100" : "scale-y-0 opacity-0"}`} />
-                <Icon name={n.icon} className={`size-[18px] transition-colors ${isActive ? "text-gold" : "text-ink-muted group-hover:text-ink"}`} />
+                <span className={`absolute top-2 bottom-2 left-0 w-0.5 rounded-full bg-accent transition-all duration-300 ${isActive ? "opacity-100" : "scale-y-0 opacity-0"}`} />
+                <Icon name={n.icon} className={`size-[18px] transition-colors ${isActive ? "text-accent" : "text-ink-muted group-hover:text-ink"}`} />
                 {n.label}
                 {n.to === "/following" && <span className="ml-auto"><Badge n={unseen} /></span>}
               </>
@@ -104,12 +104,12 @@ export default function Layout() {
             key={n.to}
             to={n.to}
             className={({ isActive }) =>
-              `relative flex min-h-16 flex-col items-center justify-center gap-1 text-[11px] hover:no-underline ${isActive ? "text-gold" : "text-ink-muted"}`
+              `relative flex min-h-16 flex-col items-center justify-center gap-1 text-[11px] hover:no-underline ${isActive ? "text-accent" : "text-ink-muted"}`
             }
           >
             {({ isActive }) => (
               <>
-                <span className={`absolute top-0 h-0.5 w-8 rounded-full bg-gold transition-opacity ${isActive ? "opacity-100" : "opacity-0"}`} />
+                <span className={`absolute top-0 h-0.5 w-8 rounded-full bg-accent transition-opacity ${isActive ? "opacity-100" : "opacity-0"}`} />
                 <span className="relative">
                   <Icon name={n.icon} className="size-6" />
                   {n.to === "/following" && unseen > 0 && <span className="absolute -top-1.5 -right-2.5"><Badge n={unseen} /></span>}

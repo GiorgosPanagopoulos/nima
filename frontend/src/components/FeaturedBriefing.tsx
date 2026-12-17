@@ -30,17 +30,17 @@ export default function FeaturedBriefing({ b, overlay }: { b: BriefingSummary; o
       <div className="relative">
       <Link to={href} className="group relative isolate flex h-full min-h-[340px] overflow-hidden rounded-2xl border border-line hover:no-underline max-sm:min-h-[300px]">
         <Backdrop photos={heroPhotos} topicId={top?.[0]?.s.topic_id ?? ""} />
-        <div className="absolute inset-0 -z-10 bg-gradient-to-t from-[#060a12] via-[#060a12]/80 to-[#060a12]/10" />
-        <div className="flex w-full flex-col justify-end gap-3 p-7 text-[#f1f4f9] max-sm:p-5">
+        <div className="absolute inset-0 -z-10 bg-gradient-to-t from-[#031013] via-[#031013]/80 to-[#031013]/10" />
+        <div className="flex w-full flex-col justify-end gap-3 p-7 text-[#f2fbfa] max-sm:p-5">
           <span className="flex w-fit items-center gap-2 rounded-full border border-white/25 bg-white/10 px-2.5 py-0.5 font-mono text-[11px] tracking-widest uppercase backdrop-blur">
             <span className="live-dot" /> Τελευταίο<span className="max-sm:hidden"> briefing</span> · {fmtDateTime(b.created_at)}
           </span>
           {headline && (
             <h2 className="m-0 line-clamp-3 max-w-2xl text-[28px] leading-tight font-bold max-sm:text-[22px]">{headline.title}</h2>
           )}
-          <span className="text-[15px] text-[#d5dbe6]">{b.title}{headline && <> · {headline.topic}</>}</span>
+          <span className="text-[15px] text-[#cfe5e1]">{b.title}{headline && <> · {headline.topic}</>}</span>
           <div className="flex flex-wrap items-center justify-between gap-3 pt-1">
-            <span className="flex gap-5 font-mono text-xs text-[#b8c2d3]">
+            <span className="flex gap-5 font-mono text-xs text-[#a9c9c4]">
               <Stat n={b.stats.events_count} label="γεγονότα" />
               <Stat n={b.stats.sources_count} label="πηγές" />
               <Stat n={b.stats.articles_count} label="άρθρα" />
@@ -62,7 +62,7 @@ export default function FeaturedBriefing({ b, overlay }: { b: BriefingSummary; o
                     className="group -mx-2 flex items-center gap-3 rounded-xl p-2 transition-colors hover:bg-ink/5 hover:no-underline">
                     <Thumb photos={eventPhotos(e)} topicId={s.topic_id} className="h-16 w-24 max-sm:h-14 max-sm:w-20" />
                     <span className="flex min-w-0 flex-col gap-1">
-                      <span className="line-clamp-2 text-[15px] leading-snug font-semibold text-ink-strong group-hover:text-gold">{e.synthesis.title}</span>
+                      <span className="line-clamp-2 text-[15px] leading-snug font-semibold text-ink-strong group-hover:text-accent">{e.synthesis.title}</span>
                       <span className="flex flex-wrap items-center gap-x-2 text-xs text-ink-muted">
                         <span className="inline-flex items-center gap-1"><TopicIcon id={s.topic_id} className="size-3.5" />{s.topic_name}</span>
                         <span aria-hidden>·</span>
@@ -94,7 +94,7 @@ function Backdrop({ photos, topicId }: { photos: Photo[]; topicId: string }) {
     );
   }
   return (
-    <div className="absolute inset-0 -z-10 flex items-center justify-end bg-gradient-to-br from-[#16213a] via-[#0e1626] to-[#2a230c] pr-10 text-gold/25" aria-hidden>
+    <div className="absolute inset-0 -z-10 flex items-center justify-end bg-gradient-to-br from-[#0f3b40] via-[#071d21] to-[#3a1a12] pr-10 text-accent/25" aria-hidden>
       <TopicIcon id={topicId} className="size-40" />
     </div>
   );

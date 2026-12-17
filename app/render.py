@@ -9,22 +9,22 @@ IMP_LABEL = {"high": "Υψηλή", "medium": "Μέτρια", "low": "Χαμηλ�
 
 CSS = """
 body{font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif;max-width:860px;margin:2rem auto;padding:0 1rem;color:#1b2333;line-height:1.55}
-h1{color:#0f2a4a;margin-bottom:.2rem} .meta{color:#5b6475;font-size:.9rem}
-h2{border-bottom:2px solid #c9a227;padding-bottom:.3rem;color:#0f2a4a;margin-top:2.2rem}
+h1{color:#0a2427;margin-bottom:.2rem} .meta{color:#5b6475;font-size:.9rem}
+h2{border-bottom:2px solid #d9462a;padding-bottom:.3rem;color:#0a2427;margin-top:2.2rem}
 .ev{border:1px solid #dde2ea;border-radius:10px;padding:1rem 1.2rem;margin:1rem 0}
 .ev h3{margin:.2rem 0 .5rem}
 .tag{display:inline-block;font-size:.75rem;padding:.1rem .5rem;border-radius:99px;margin-right:.3rem;background:#eef1f6}
 .imp-high{background:#fbe3e3;color:#8a1c1c}.imp-medium{background:#fff3d6;color:#7a5a00}
 .k-fact{background:#e3f1e6;color:#1d5b2a}.k-estimate{background:#fff3d6;color:#7a5a00}.k-commentary{background:#ece6f7;color:#4b2e83}
 ul{padding-left:1.1rem} .sub{font-weight:600;margin:.8rem 0 .2rem}
-.src a{color:#0f4c9c} .src li{margin:.15rem 0}
+.src a{color:#0d7a6d} .src li{margin:.15rem 0}
 .ev figure{margin:.6rem 0}.ev figure img{width:100%;max-height:340px;object-fit:cover;border-radius:8px;background:#eef1f6}
 .ev figcaption{font-size:.75rem;color:#5b6475}
 .share{background:#f7f8fa;border-radius:8px;padding:.6rem .8rem;margin-top:.8rem}
 .share textarea{width:100%;min-height:5rem;font:inherit;font-size:.85rem;margin:.3rem 0}
 .share a,.share button{font-size:.8rem;margin-right:.4rem}
 @media print{.share{display:none}body{margin:0 auto}a{color:inherit}}
-.ai{border-left:4px solid #c9a227;background:#fbf6e6;padding:.6rem .9rem;border-radius:6px;font-size:.88rem;margin:1rem 0}
+.ai{border-left:4px solid #d9462a;background:#fdeee9;padding:.6rem .9rem;border-radius:6px;font-size:.88rem;margin:1rem 0}
 """
 
 JS = """

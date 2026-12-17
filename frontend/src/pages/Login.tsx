@@ -18,7 +18,7 @@ function Shell({ children }: { children: React.ReactNode }) {
   );
 }
 
-const input = "h-11 rounded-lg border border-line-strong bg-bg px-3 text-ink focus:border-gold";
+const input = "h-11 rounded-lg border border-line-strong bg-bg px-3 text-ink focus:border-accent";
 
 export function Login() {
   const [email, setEmail] = useState("");
