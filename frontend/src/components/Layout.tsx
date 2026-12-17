@@ -2,6 +2,7 @@ import { NavLink, Outlet, useLocation } from "react-router";
 import { api } from "../api/client";
 import { useFollows } from "../lib/follows";
 import { Icon } from "../lib/icons";
+import Logo from "./Logo";
 import { useTheme } from "../lib/theme";
 import { useAsync } from "../lib/useAsync";
 
@@ -41,11 +42,10 @@ function ThemeButton({ className = "" }: { className?: string }) {
   );
 }
 
-function Logo() {
+function HomeLogo() {
   return (
-    <NavLink to="/" className="group flex items-center gap-2.5 hover:no-underline">
-      <span className="flex size-8 items-center justify-center rounded-lg bg-gold text-lg font-bold text-bg shadow-[0_0_24px_-4px_rgb(201_162_39/.7)] transition-transform group-hover:rotate-6">N</span>
-      <span className="text-xl font-bold tracking-wide text-ink">Nima</span>
+    <NavLink to="/" aria-label="Nima, αρχική" className="group hover:no-underline">
+      <Logo />
     </NavLink>
   );
 }
@@ -62,7 +62,7 @@ export default function Layout() {
       {/* Desktop sidebar */}
       <nav aria-label="Κύριο μενού" className="sticky top-0 hidden h-dvh w-[240px] shrink-0 flex-col gap-1 border-r border-line bg-nav/85 px-4 py-6 backdrop-blur md:flex">
         <div className="flex items-center justify-between px-2 pb-6">
-          <Logo />
+          <HomeLogo />
           <ThemeButton />
         </div>
         {NAV.map((n) => (
@@ -102,7 +102,7 @@ export default function Layout() {
       <div className="flex min-w-0 flex-1 flex-col">
         {/* Mobile top bar */}
         <header className="sticky top-0 z-30 flex items-center justify-between border-b border-line bg-nav/85 px-4 py-2 backdrop-blur md:hidden" style={{ paddingTop: "max(.5rem, env(safe-area-inset-top))" }}>
-          <Logo />
+          <HomeLogo />
           <div className="flex items-center">
             <NavLink to="/topics" aria-label="Θεματικές" className="flex size-11 items-center justify-center rounded-lg text-ink-soft hover:text-gold">
               <Icon name="topics" />
