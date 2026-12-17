@@ -45,6 +45,8 @@ const UI: Record<string, string> = {
   print: "M7 8V4h10v4M5 8h14v8h-3v4H8v-4H5zM8 14h8",
   ask: "M4 5h16v11H9l-5 4zM10 9a2 2 0 113 1.7c-.6.4-1 .8-1 1.3M12 14h.01",
   spark: "M12 3v4M12 17v4M3 12h4M17 12h4M6 6l2.5 2.5M15.5 15.5L18 18M6 18l2.5-2.5M15.5 8.5L18 6",
+  user: "M12 12a4 4 0 100-8 4 4 0 000 8zM4 21c0-4 3.6-7 8-7s8 3 8 7",
+  lock: "M6 11h12v10H6zM8 11V8a4 4 0 018 0v3M12 15v2",
 };
 
 export function Icon({ name, className = "size-5" }: { name: keyof typeof UI | string; className?: string }) {

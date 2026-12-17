@@ -2,6 +2,7 @@ import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 import { BrowserRouter } from "react-router";
 import App from "./App";
+import { AuthProvider } from "./lib/auth";
 import "./index.css";
 import { applyTheme, initialTheme } from "./lib/theme";
 
@@ -10,7 +11,9 @@ applyTheme(initialTheme()); // before first paint, no flash
 createRoot(document.getElementById("root")!).render(
   <StrictMode>
     <BrowserRouter>
-      <App />
+      <AuthProvider>
+        <App />
+      </AuthProvider>
     </BrowserRouter>
   </StrictMode>,
 );

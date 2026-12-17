@@ -1,5 +1,6 @@
 from pathlib import Path
 from typing import Literal
+from urllib.parse import urlparse
 
 import yaml
 from pydantic_settings import BaseSettings, SettingsConfigDict
@@ -75,6 +76,32 @@ class Settings(BaseSettings):
     @property
     def email_configured(self) -> bool:
         return bool(self.smtp_host and (self.smtp_from or self.smtp_user))
+
+    # Accounts (email magic link + optional 2FA). auto: on when PUBLIC_URL is not localhost.
+    auth_enabled: bool | Literal["auto"] = "auto"
+    # Encrypts TOTP secrets at rest; required when accounts are on
+    auth_secret: str = ""
+    # Who may sign in: full addresses or "@domain". Empty: anyone with an inbox.
+    auth_allowed_emails: list[str] = []
+
+    @property
+    def auth_on(self) -> bool:
+        if self.auth_enabled != "auto":
+            return bool(self.auth_enabled)
+        host = (urlparse(self.public_url).hostname or "").lower()
+        return bool(host) and host not in {"localhost", "127.0.0.1", "::1"} and not host.endswith(".local")
+
+    @property
+    def auth_missing(self) -> list[str]:
+        """Settings that must be set before accounts can work; empty when ready."""
+        out = []
+        if not self.email_configured:
+            out.append("SMTP_HOST/SMTP_FROM")
+        if not self.auth_secret:
+            out.append("AUTH_SECRET")
+        if not self.public_url:
+            out.append("PUBLIC_URL")
+        return out
 
     timezone: str = "Europe/Athens"
     cors_origins: list[str] = ["http://localhost:5173"]

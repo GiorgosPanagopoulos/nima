@@ -136,7 +136,7 @@ class Briefing(_Doc):
     errors: list[str] = []
 
 
-# ---- User preferences (single profile until accounts exist) ----
+# ---- User preferences (one document per account; "default" when accounts are off) ----
 
 HHMM = r"^([01]\d|2[0-3]):[0-5]\d$"
 
@@ -208,6 +208,7 @@ class StoryUpdate(BaseModel):
 
 
 class FollowedStory(_Doc):
+    user_id: str = "default"  # auth.LOCAL_USER
     event_key: str  # sorted source article ids of the followed event
     title: str
     summary: str
@@ -221,7 +222,7 @@ class FollowedStory(_Doc):
     updates: list[StoryUpdate] = []
 
     def public(self) -> dict:
-        d = self.model_dump(exclude={"centroid", "article_ids"})
+        d = self.model_dump(exclude={"centroid", "article_ids", "user_id"})
         d["unseen"] = sum(1 for u in self.updates if not u.seen)
         return d
 

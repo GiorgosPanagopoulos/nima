@@ -5,6 +5,7 @@ import threading
 from datetime import datetime, timedelta, timezone
 from zoneinfo import ZoneInfo
 
+from .auth import LOCAL_USER
 from .briefing import generate_briefing
 from .config import Settings
 from .ingest import run_ingest
@@ -27,14 +28,14 @@ def should_send(b: Briefing, prefs: Preferences) -> bool:
 
 def run_digest(
     repo, llm, embedder, topics: list[Topic], sources: list[Source], cfg: Settings, send: Sender | None,
-    *, now: datetime | None = None, ingest: bool = True, fetch_image=None, push=None,
+    *, now: datetime | None = None, ingest: bool = True, fetch_image=None, push=None, user_id: str = LOCAL_USER,
 ) -> dict:
-    """Build the scheduled briefing and deliver it by email (send) and/or Web Push (push)."""
+    """Build one user's scheduled briefing and deliver it by email (send) and/or Web Push (push)."""
     from .push import broadcast, payload
 
-    prefs = repo.get_preferences()
+    prefs = repo.get_preferences(user_id)
     want_email = bool(send and prefs.email.recipients)
-    want_push = bool(push and prefs.push.briefings and repo.list_push())
+    want_push = bool(push and prefs.push.briefings and repo.list_push(user_id))
     if not (want_email or want_push):
         return {"sent": False, "reason": "no recipients"}
     if ingest:
@@ -54,7 +55,8 @@ def run_digest(
         top = max(events, key=lambda e: (e.synthesis.importance == "high", e.independent_sources))
         out["push"] = broadcast(repo, push, payload(
             # event title is AI-written: disclose it (AI Act Art. 50)
-            b.title, f"{len(events)} γεγονότα · {top.synthesis.title} · Σύνοψη ΤΝ", f"/briefings/{b.id}", tag="briefing"))
+            b.title, f"{len(events)} γεγονότα · {top.synthesis.title} · Σύνοψη ΤΝ", f"/briefings/{b.id}", tag="briefing"),
+            user_id=user_id)
     return out
 
 
@@ -89,19 +91,24 @@ class Scheduler:
             return None
 
     def tick(self, now: datetime | None = None) -> dict | None:
+        """Run every user's due digest. Returns the last result (None if nothing was due)."""
         self.tick_follows(now)
-        prefs = self.repo.get_preferences()
-        if not prefs.email.enabled:
-            return None
-        slot = due_slot(now or datetime.now(timezone.utc), prefs.email.times, self.cfg.timezone)
-        if not slot or not self.repo.claim_digest_slot(slot):
-            return None
-        log.info("email digest for slot %s", slot)
-        try:
-            return self.make_job()()
-        except Exception:
-            log.exception("email digest failed for slot %s", slot)
-            return {"sent": False, "reason": "error"}
+        now = now or datetime.now(timezone.utc)
+        out = None
+        for uid in self.repo.preference_owners():
+            prefs = self.repo.get_preferences(uid)
+            if not prefs.email.enabled:
+                continue
+            slot = due_slot(now, prefs.email.times, self.cfg.timezone)
+            if not slot or not self.repo.claim_digest_slot(slot, uid):
+                continue
+            log.info("email digest for slot %s", slot)
+            try:
+                out = self.make_job()(uid)
+            except Exception:
+                log.exception("email digest failed for slot %s", slot)
+                out = {"sent": False, "reason": "error"}
+        return out
 
     def run_forever(self) -> None:
         while not self._stop.is_set():

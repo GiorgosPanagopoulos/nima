@@ -98,8 +98,8 @@ def test_digest_sends_once_per_slot(cfg):
         {"topic_ids": ["greek-turkish"], "email": {"enabled": True, "recipients": ["a@b.gr"], "times": ["08:00"]}}
     ))
     sent = []
-    job = lambda: run_digest(repo, FakeLLM(), FakeEmbedder(), TOPICS, [], cfg, sent.append,  # noqa: E731
-                             now=NOW, ingest=False, fetch_image=lambda u: None)
+    job = lambda uid: run_digest(repo, FakeLLM(), FakeEmbedder(), TOPICS, [], cfg, sent.append,  # noqa: E731
+                                 now=NOW, ingest=False, fetch_image=lambda u: None, user_id=uid)
     s = Scheduler(lambda: job, repo, cfg)
     at_8 = datetime(2026, 12, 10, 6, 0, 30, tzinfo=timezone.utc)  # 08:00 Athens
     assert s.tick(datetime(2026, 12, 10, 6, 5, tzinfo=timezone.utc)) is None

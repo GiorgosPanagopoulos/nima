@@ -1,5 +1,6 @@
 import { NavLink, Outlet, useLocation } from "react-router";
 import { api } from "../api/client";
+import { useAuth } from "../lib/auth";
 import { useFollows } from "../lib/follows";
 import { Icon } from "../lib/icons";
 import Logo from "./Logo";
@@ -54,6 +55,8 @@ export default function Layout() {
   const { pathname } = useLocation();
   const cfg = useAsync(() => api.config(), []);
   const { unseen } = useFollows();
+  const { user } = useAuth();
+  const nav = user ? [...NAV, { to: "/account", label: "Λογαριασμός", short: "Λογαριασμός", icon: "user" }] : NAV;
 
   return (
     <div className="flex min-h-dvh">
@@ -65,7 +68,7 @@ export default function Layout() {
           <HomeLogo />
           <ThemeButton />
         </div>
-        {NAV.map((n) => (
+        {nav.map((n) => (
           <NavLink
             key={n.to}
             to={n.to}
@@ -110,6 +113,11 @@ export default function Layout() {
             <NavLink to="/sources" aria-label="Πηγές" className="flex size-11 items-center justify-center rounded-lg text-ink-soft hover:text-gold">
               <Icon name="sources" />
             </NavLink>
+            {user && (
+              <NavLink to="/account" aria-label="Λογαριασμός" className="flex size-11 items-center justify-center rounded-lg text-ink-soft hover:text-gold">
+                <Icon name="user" />
+              </NavLink>
+            )}
             <ThemeButton />
           </div>
         </header>

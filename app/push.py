@@ -59,12 +59,12 @@ def payload(title: str, body: str, url: str = "/", tag: str | None = None) -> st
     return json.dumps({"title": title, "body": body[:240], "url": url, "tag": tag}, ensure_ascii=False)
 
 
-def broadcast(repo, send: PushSender | None, data: str) -> dict:
-    """Send to every subscription; drop the ones the push service reports as gone (404/410)."""
+def broadcast(repo, send: PushSender | None, data: str, user_id: str | None = None) -> dict:
+    """Send to one user's subscriptions (or all, user_id=None); drop the ones the push service reports gone."""
     if send is None:
         return {"sent": 0, "removed": 0}
     sent = removed = 0
-    for sub in repo.list_push():
+    for sub in repo.list_push(user_id):
         status = send(sub, data)
         if status in (404, 410):
             repo.delete_push(sub.id)
