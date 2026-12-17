@@ -1,21 +1,18 @@
-import { useState } from "react";
 import { TopicIcon } from "../lib/icons";
+import { type Photo, usePhoto } from "../lib/photos";
 
-/** Photo from the original article (hotlinked, credited), or a generated placeholder so every item has a visual. */
+/** Photo from the original article (hotlinked, credited); tries the next outlet's photo if one fails, else a placeholder. */
 interface Props {
-  src: string | null | undefined;
-  href?: string; // original article
-  credit?: string; // outlet name for "Φωτ.:"
+  photos: Photo[];
   topicId: string;
   size: "thumb" | "hero";
 }
 
-export default function EventImage({ src, href, credit, topicId, size }: Props) {
-  const [failed, setFailed] = useState(false);
-  const ok = src && !failed;
+export default function EventImage({ photos, topicId, size }: Props) {
+  const { photo, onError } = usePhoto(photos);
   const box = size === "thumb" ? "h-24 w-36 flex-[0_0_144px] max-sm:h-40 max-sm:w-full max-sm:flex-auto" : "aspect-video w-full";
 
-  if (!ok) {
+  if (!photo) {
     return (
       <div className={`${box} relative flex items-center justify-center overflow-hidden rounded-lg border border-line bg-gradient-to-br from-chip via-inset to-[#16213a] text-gold/70`} aria-hidden>
         <div className="absolute inset-0 bg-[radial-gradient(circle_at_30%_20%,rgb(201_162_39/.18),transparent_60%)]" />
@@ -23,13 +20,15 @@ export default function EventImage({ src, href, credit, topicId, size }: Props) 
       </div>
     );
   }
+  const { image_url: src, url: href, source_name: credit } = photo;
   const img = (
     <img
+      key={src}
       src={src}
       alt=""
       loading="lazy"
       referrerPolicy="no-referrer"
-      onError={() => setFailed(true)}
+      onError={onError}
       className="h-full w-full object-cover transition-transform duration-700 group-hover/img:scale-105"
     />
   );

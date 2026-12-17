@@ -33,16 +33,24 @@ def _published(entry) -> datetime:
     return datetime(*t[:6], tzinfo=timezone.utc) if t else datetime.now(timezone.utc)
 
 
+def _https(url: str | None) -> str | None:
+    """Only https photos (no mixed content); protocol-relative URLs become https."""
+    if not url:
+        return None
+    url = url.strip()
+    if url.startswith("//"):
+        url = "https:" + url
+    return url if url.startswith("https://") else None
+
+
 def _image(entry, html: str) -> str | None:
+    """First usable photo: media:content/thumbnail, image enclosure, then <img> in the text."""
+    cands: list[str | None] = []
     for key in ("media_content", "media_thumbnail"):
-        for m in entry.get(key) or []:
-            if m.get("url") and m.get("medium", "image") == "image":
-                return m["url"]
-    for link in entry.get("links", []):
-        if link.get("rel") == "enclosure" and link.get("type", "").startswith("image/"):
-            return link.get("href")
-    m = _IMG.search(html)
-    return m.group(1) if m else None
+        cands += [m.get("url") for m in entry.get(key) or [] if m.get("medium", "image") == "image"]
+    cands += [l.get("href") for l in entry.get("links", []) if l.get("rel") == "enclosure" and l.get("type", "").startswith("image/")]
+    cands += _IMG.findall(html)
+    return next((u for c in cands if (u := _https(c))), None)
 
 
 def parse_feed(raw: bytes | str, source: Source, now: datetime | None = None) -> list[Article]:
@@ -69,7 +77,7 @@ def parse_feed(raw: bytes | str, source: Source, now: datetime | None = None) ->
                 content=content[:8000],
                 published_at=_published(e),
                 collected_at=now,
-                image_url=image if image and image.startswith("https://") else None,
+                image_url=image,
                 content_hash=hashlib.sha1(fold(f"{title} {body[:1000]}").encode()).hexdigest(),
             )
         )

@@ -52,7 +52,7 @@ export default function Following() {
       {follows?.map((f, i) => (
         <article key={f.id} className="card glow rise flex flex-col gap-4 p-6" style={{ "--i": i } as React.CSSProperties}>
           <div className="flex flex-wrap items-start gap-5">
-            <EventImage src={f.image_url} topicId={f.topic_id ?? ""} size="thumb" />
+            <EventImage photos={f.image_url ? [{ image_url: f.image_url }] : []} topicId={f.topic_id ?? ""} size="thumb" />
             <div className="flex min-w-0 flex-[1_1_300px] flex-col gap-1.5">
               <div className="tech-label flex flex-wrap items-center gap-2">
                 Από {fmtDateTime(f.created_at)} · Έλεγχος {fmtTime(f.last_checked_at)}
