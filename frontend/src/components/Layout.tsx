@@ -2,6 +2,7 @@ import { NavLink, Outlet, useLocation } from "react-router";
 import { api } from "../api/client";
 import { useFollows } from "../lib/follows";
 import { Icon } from "../lib/icons";
+import JobToast from "./JobToast";
 import Logo from "./Logo";
 import { useTheme } from "../lib/theme";
 import { useAsync } from "../lib/useAsync";
@@ -118,6 +119,8 @@ export default function Layout() {
           <Outlet />
         </main>
       </div>
+
+      <JobToast />
 
       {/* Mobile bottom nav */}
       <nav aria-label="Κύριο μενού" className="fixed inset-x-0 bottom-0 z-30 grid grid-cols-5 border-t border-line bg-nav/95 backdrop-blur md:hidden" style={{ paddingBottom: "env(safe-area-inset-bottom)" }}>

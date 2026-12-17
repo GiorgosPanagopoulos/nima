@@ -59,7 +59,21 @@ export interface Briefing {
 
 export type BriefingSummary = Pick<Briefing, "id" | "title" | "created_at" | "stats" | "type">;
 
-export interface GenerateResult { id: string; stats: BriefingStats; errors: string[] }
+export type JobStage = "queued" | "collect" | "embed" | "group" | "write" | "save" | "done";
+export interface BriefingJob {
+  id: string;
+  status: "queued" | "running" | "done" | "error";
+  stage: JobStage;
+  percent: number;
+  articles: number;
+  events_done: number;
+  events_total: number;
+  briefing_id: string | null;
+  error: string | null;
+  created_at: number; // epoch seconds
+  started_at: number | null;
+  finished_at: number | null;
+}
 
 
 export interface EmailPrefs {

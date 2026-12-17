@@ -54,6 +54,8 @@ def _meta(arts: list[Article], cfg: Settings) -> _Cluster:
 
 
 ImageFetcher = Callable[[str], str | None]
+# progress(stage, info): stages are collect, embed, group, write, save
+Progress = Callable[[str, dict], None]
 
 
 def _pick_image(refs: list[SourceRef], fetch: ImageFetcher | None, tries: int = 2) -> SourceRef | None:
@@ -114,7 +116,9 @@ def generate_briefing(
     cfg: Settings = settings,
     kind: str = "manual",
     fetch_image: ImageFetcher | None = None,
+    progress: Progress | None = None,
 ) -> Briefing:
+    report = progress or (lambda stage, info: None)
     now = now or datetime.now(timezone.utc)
     since = now - timedelta(hours=hours)
     if topic_ids:
@@ -125,21 +129,21 @@ def generate_briefing(
         from .images import fetch_og_image
 
         fetch_image = fetch_og_image
+    report("collect", {})
     arts = repo.articles_since(since)
     if not arts:
         raise ValueError("no articles in the period, run ingest first")
 
+    report("embed", {"articles": len(arts)})
     ensure_embeddings(repo, embedder, arts)
     vecs = np.asarray([a.embedding for a in arts], dtype=np.float32)
     tvecs = embedder.embed([topic_text(t) for t in topics], "query")
+    report("group", {"articles": len(arts)})
     art_topics = assign_topics(arts, vecs, topics, tvecs, cfg.topic_threshold)
     clusters = cluster_events(arts, vecs, cfg.event_threshold)
 
     meta: dict[int, _Cluster] = {}
-    built: dict[int, BriefingEvent | None] = {}  # an event can belong to several topics; synthesize once
-    errors: list[str] = []
-    sections: list[BriefingSection] = []
-
+    plan: list[tuple[Topic, list[int]]] = []
     for t in topics:
         if t.match_all:
             cands = list(range(len(clusters)))
@@ -151,7 +155,15 @@ def generate_briefing(
         ranked = sorted(
             cands, key=lambda c: (meta[c].independent, len(clusters[c]), meta[c].latest), reverse=True
         )[: cfg.max_events_per_topic]
+        plan.append((t, ranked))
 
+    total = len({c for _, ranked in plan for c in ranked})
+    built: dict[int, BriefingEvent | None] = {}  # an event can belong to several topics; synthesize once
+    errors: list[str] = []
+    sections: list[BriefingSection] = []
+    report("write", {"articles": len(arts), "done": 0, "total": total})
+
+    for t, ranked in plan:
         events = []
         for c in ranked:
             if c not in built:
@@ -160,12 +172,14 @@ def generate_briefing(
                 except SynthesisError as exc:
                     built[c] = None
                     errors.append(f"{t.name}: {arts[clusters[c][0]].title[:80]}: {exc}")
+                report("write", {"articles": len(arts), "done": len(built), "total": total})
             if built[c]:
                 events.append(built[c])
         events.sort(key=lambda e: (_IMPORTANCE[e.synthesis.importance], e.independent_sources), reverse=True)
         if events:
             sections.append(BriefingSection(topic_id=t.id, topic_name=t.name, events=events))
 
+    report("save", {"articles": len(arts), "done": len(built), "total": total})
     used = {r.article_id: r for e in built.values() if e for r in e.sources}
     local = now.astimezone(ZoneInfo(cfg.timezone))
     b = Briefing(
