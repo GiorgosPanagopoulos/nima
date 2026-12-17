@@ -51,6 +51,10 @@ export const api = {
   unfollow: (id: string) => req<null>(`/follows/${encodeURIComponent(id)}`, { method: "DELETE" }),
   markSeen: (id: string) => req<FollowedStory>(`/follows/${encodeURIComponent(id)}/seen`, { method: "POST" }),
   checkFollows: () => req<IngestReport["follows"]>("/follows/check", { method: "POST" }),
+  pushKey: () => req<{ public_key: string }>("/push/key"),
+  pushSubscribe: (sub: PushSubscriptionJSON) => req<{ id: string }>("/push/subscribe", { method: "POST", body: JSON.stringify(sub) }),
+  pushUnsubscribe: (endpoint: string) => req<{ removed: boolean }>("/push/unsubscribe", { method: "POST", body: JSON.stringify({ endpoint }) }),
+  pushTest: () => req<{ sent: number; removed: number }>("/push/test", { method: "POST" }),
   runDigest: () => req<DigestResult>("/digest/run", { method: "POST" }),
   search: (q: string, hours: number, signal?: AbortSignal) =>
     req<SearchHit[]>(`/search?${new URLSearchParams({ q, hours: String(hours) })}`, { signal }),

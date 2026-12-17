@@ -135,3 +135,22 @@ def notify_follows(repo, found: dict[str, list[StoryUpdate]], cfg: Settings, sen
                 u.notified = True
         repo.save_follow(f)
     return True
+
+
+def push_follows(repo, found: dict[str, list[StoryUpdate]], send) -> dict:
+    """One Web Push per followed story that has new articles."""
+    from .push import broadcast, payload
+
+    if not found or send is None or not repo.get_preferences().push.follow_alerts:
+        return {"sent": 0, "removed": 0}
+    total = {"sent": 0, "removed": 0}
+    for f in repo.list_follows():
+        ups = found.get(f.id)
+        if not ups:
+            continue
+        latest = ups[-1]
+        more = f" (+{len(ups) - 1} ακόμα)" if len(ups) > 1 else ""
+        r = broadcast(repo, send, payload(f"Νέα εξέλιξη: {f.title}", f"{latest.source_name}: {latest.title}{more}",
+                                          "/following", tag=f"follow-{f.id}"))
+        total = {k: total[k] + r[k] for k in total}
+    return total

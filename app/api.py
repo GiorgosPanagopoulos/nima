@@ -16,7 +16,8 @@ from .embed import E5Embedder
 from .ingest import run_ingest
 from .llm import make_provider
 from .mailer import EmailNotConfigured, build_message, smtp_sender
-from .models import Briefing, Preferences
+from .models import Briefing, Preferences, PushSubscription
+from .push import broadcast, maybe_sender, payload
 from .render import render_html
 from .repo import MongoRepo
 from .social import build_share_pack
@@ -92,6 +93,7 @@ def config():
         "social_sharing_enabled": settings.social_sharing_enabled,
         "email_configured": settings.email_configured,
         "scheduler_enabled": settings.scheduler_enabled,
+        "push_configured": settings.push_configured,
         "timezone": settings.timezone,
     }
 
@@ -142,16 +144,49 @@ def email_briefing(briefing_id: str, req: EmailRequest):
 def _digest_job():
     from .digest import run_digest
 
-    return run_digest(repo(), llm(), embedder(), load_topics(), load_sources(), settings, smtp_sender(settings))
+    return run_digest(repo(), llm(), embedder(), load_topics(), load_sources(), settings, _maybe_sender(),
+                      push=maybe_sender(settings))
 
 
 @app.post("/api/v1/digest/run")
 def run_digest_now():
-    _sender()
+    if not settings.email_configured and not settings.push_configured:
+        raise HTTPException(409, "neither SMTP nor Web Push is configured")
     try:
         return _digest_job()
     except ValueError as exc:
         raise HTTPException(422, str(exc))
+
+
+@app.get("/api/v1/push/key")
+def push_key():
+    if not settings.push_configured:
+        raise HTTPException(409, "Web Push is not configured")
+    return {"public_key": settings.vapid_public_key}
+
+
+@app.post("/api/v1/push/subscribe", status_code=201)
+def push_subscribe(sub: PushSubscription):
+    repo().save_push(sub)
+    return {"id": sub.id}
+
+
+class Unsubscribe(BaseModel):
+    endpoint: str
+
+
+@app.post("/api/v1/push/unsubscribe")
+def push_unsubscribe(req: Unsubscribe):
+    sub_id = PushSubscription(endpoint=req.endpoint, keys={"p256dh": "-", "auth": "-"}).id
+    return {"removed": repo().delete_push(sub_id)}
+
+
+@app.post("/api/v1/push/test")
+def push_test():
+    send = maybe_sender(settings)
+    if send is None:
+        raise HTTPException(409, "Web Push is not configured")
+    return broadcast(repo(), send, payload("Nima", "Οι ειδοποιήσεις λειτουργούν.", "/notifications", tag="test"))
 
 
 @app.get("/api/v1/topics")
@@ -174,9 +209,12 @@ def _maybe_sender():
 def _check_follows() -> dict:
     from .follow import check_follows, notify_follows
 
+    from .follow import push_follows
+
     found = check_follows(repo(), embedder(), settings)
     emailed = notify_follows(repo(), found, settings, _maybe_sender()) if found else False
-    return {"stories_updated": len(found), "new_articles": sum(map(len, found.values())), "emailed": emailed}
+    pushed = push_follows(repo(), found, maybe_sender(settings))["sent"] if found else 0
+    return {"stories_updated": len(found), "new_articles": sum(map(len, found.values())), "emailed": emailed, "pushed": pushed}
 
 
 def _follow_job():
