@@ -31,6 +31,11 @@ class Settings(BaseSettings):
     max_events_per_topic: int = 5
     max_articles_per_event: int = 8
 
+    # Search / Q&A (e5 query-passage cosines sit around 0.7-0.9; tune with real data)
+    search_min_score: float = 0.78
+    search_keyword_weight: float = 0.15
+    ask_top_k: int = 12
+
     # Off for local/offline deployments
     social_sharing_enabled: bool = True
     # Fetch og:image from the article page when the feed has no photo (needs internet)

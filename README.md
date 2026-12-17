@@ -22,7 +22,7 @@
 ![Vite](https://img.shields.io/badge/Vite-8-646CFF?style=for-the-badge&logo=vite&logoColor=white)
 ![Tailwind CSS](https://img.shields.io/badge/Tailwind_CSS-v4-06B6D4?style=for-the-badge&logo=tailwindcss&logoColor=white)
 ![PWA](https://img.shields.io/badge/PWA-installable-5A0FC8?style=for-the-badge&logo=pwa&logoColor=white)
-![Tests](https://img.shields.io/badge/tests-22_passing-2E7D4F?style=for-the-badge&logo=pytest&logoColor=white)
+![Tests](https://img.shields.io/badge/tests-31_passing-2E7D4F?style=for-the-badge&logo=pytest&logoColor=white)
 
 </div>
 
@@ -58,7 +58,7 @@ It runs with the Claude API, or fully locally with Ollama or vLLM and local embe
 | 🌗 | **Friendly UI** | Light and dark theme, onboarding, charts per topic and per outlet, a photo mosaic, and subtle motion that turns off with `prefers-reduced-motion`. |
 | 🛡️ | **Prompt-injection hardening** | Article text is escaped and wrapped in tags declared as untrusted data. |
 | 🏠 | **Runs on-prem** | Ollama or vLLM, local embeddings, local MongoDB and `HF_HUB_OFFLINE=1`. Only `.env` changes. |
-| 💬 | **Q&A over the news** | *Coming soon* (see below). |
+| 💬 | **Q&A over the news** | Ask in plain Greek and get an answer where every sentence is labelled and cited from stored articles. |
 
 ---
 
@@ -149,7 +149,11 @@ graph TD
 
 ## 💬 Q&A over the news
 
-> 🚧 **Coming soon.** Ask questions about the news in natural language, with answers grounded in stored articles and cited like the briefings. This section will be filled in when the feature lands.
+The **Ερώτηση** page answers questions over the articles of a chosen period.
+
+- **Search** (`GET /api/v1/search?q=...&hours=168`) ranks articles by a hybrid score: e5 cosine plus the share of question words found in the text. Reposts share an `origin_group` and show as one result.
+- **Ask** (`POST /api/v1/ask`) sends the top `ASK_TOP_K` articles to the LLM. Each sentence of the answer carries a fact / estimate / commentary label and article ids, which become numbered citations with URLs from the database. Sentences without a valid citation are dropped, and the LLM is never called when nothing relevant is found.
+- **Tuning**: `SEARCH_MIN_SCORE` (default `0.78`) and `SEARCH_KEYWORD_WEIGHT` (`0.15`). Raise the minimum score if search returns unrelated articles.
 
 ---
 
@@ -256,6 +260,8 @@ Serve the frontend over HTTPS. Then use **Add to Home Screen** in iOS Safari, or
 | `DELETE` | `/api/v1/follows/{id}` | Unfollow |
 | `POST` | `/api/v1/follows/{id}/seen`, `/follows/check` | Mark updates read, check now |
 | `POST` | `/api/v1/digest/run` | Build and email the scheduled briefing now |
+| `GET` | `/api/v1/search?q=&hours=` | Hybrid article search, reposts grouped |
+| `POST` | `/api/v1/ask` | Cited answer to a question |
 
 Interactive docs: `http://localhost:8000/docs`.
 
@@ -302,8 +308,7 @@ nima/
 ## 🔭 Roadmap
 
 - ✅ **v0.1**: RSS → clusters → cited synthesis, CLI and API
-- ✅ **v0.2**: user-selected topics, international sources, a photo on every story, email briefings, follow a story, share buttons, PWA, light/dark theme
-- 🔜 **Q&A over the news** with citations
+- ✅ **v0.2**: user-selected topics, Q&A over the news with citations, international sources, a photo on every story, email briefings, follow a story, share buttons, PWA, light/dark theme
 - 🔜 **Web Push** notifications on mobile, next to email
 - 🔜 **User accounts** with their own topics and follows
 - 🔜 **Background worker** (ARQ) for long generations, with real progress
