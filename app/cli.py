@@ -60,7 +60,15 @@ def cmd_inspect(args):
     import numpy as np
 
     from .briefing import ensure_embeddings
-    from .cluster import assign_topics, cluster_events, independent_count, origin_groups, topic_text
+    from .cluster import (
+        assign_topics,
+        cluster_events,
+        cluster_topics,
+        effective_event_threshold,
+        independent_count,
+        origin_groups,
+        topic_text,
+    )
     from .config import load_topics
     from .embed import E5Embedder
     from .repo import MongoRepo
@@ -68,19 +76,38 @@ def cmd_inspect(args):
     repo = MongoRepo(settings.mongo_uri, settings.mongo_db)
     emb = E5Embedder(settings.embedding_model)
     arts = repo.articles_since(datetime.now(timezone.utc) - timedelta(hours=args.hours))
+    if not arts:
+        print("no articles")
+        return
     ensure_embeddings(repo, emb, arts)
     vecs = np.asarray([a.embedding for a in arts], dtype=np.float32)
     topics = load_topics()
-    hits = assign_topics(arts, vecs, topics, emb.embed([topic_text(t) for t in topics], "query"), settings.topic_threshold)
-    clusters = sorted(cluster_events(arts, vecs, settings.event_threshold), key=len, reverse=True)
-    print(f"{len(arts)} articles, {len(clusters)} clusters\n")
+    tvecs = emb.embed([topic_text(t) for t in topics], "query")
+    hits = assign_topics(arts, vecs, topics, tvecs, settings.topic_threshold, settings.topic_margin)
+    thr = effective_event_threshold(vecs, settings.event_threshold)
+
+    # similarity distributions, to calibrate thresholds for the embedding model in use
+    n = len(arts)
+    pair = (vecs @ vecs.T)[np.triu_indices(n, 1)]
+    if pair.size:
+        q = np.percentile(pair, [50, 90, 99])
+        print(f"article pairs: median {q[0]:.3f}  p90 {q[1]:.3f}  p99 {q[2]:.3f}  max {pair.max():.3f}")
+    tsims = np.sort(vecs @ tvecs.T, axis=1)
+    print(f"article-topic: best median {np.median(tsims[:, -1]):.3f}  2nd {np.median(tsims[:, -2]):.3f}  "
+          f"mean {tsims.mean():.3f}")
+    print(f"event threshold {thr:.3f} (configured {settings.event_threshold})\n")
+
+    clusters = sorted(cluster_events(arts, vecs, thr), key=len, reverse=True)
+    print(f"{n} articles, {len(clusters)} clusters, {sum(1 for h in hits if not h)} without topic\n")
     for idx in clusters[: args.top]:
         group = [arts[i] for i in idx]
         ind = independent_count(group, origin_groups(group, settings.near_dup_jaccard))
-        tids = sorted({t for i in idx for t in hits[i]})
-        print(f"[{len(idx)} articles, {ind} independent] topics={tids}")
-        for a in group[:6]:
-            print(f"   {a.source_name:<14} {a.title[:90]}")
+        tids = sorted(cluster_topics(idx, hits, settings.topic_min_share))
+        sub = vecs[idx] @ vecs[idx].T
+        mean = (sub.sum() - len(idx)) / max(len(idx) * (len(idx) - 1), 1)
+        print(f"[{len(idx)} articles, {ind} independent, mean sim {mean:.3f}] topics={tids}")
+        for i, a in zip(idx[:6], group[:6]):
+            print(f"   {a.source_name:<14} {a.title[:80]}  {hits[i]}")
         print()
 
 

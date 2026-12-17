@@ -67,6 +67,14 @@ class Development(BaseModel):
 
 
 class EventSynthesis(BaseModel):
+    # Decided first: the articles were grouped automatically and the grouping can be wrong
+    single_event: bool = Field(
+        True,
+        description="true if the articles report one specific event or story; false if they are a mix of unrelated stories",
+    )
+    unrelated_article_ids: list[str] = Field(
+        default_factory=list, description="Ids of articles that are not about the main event, e.g. ['a4']"
+    )
     title: str = Field(description="Short event title in Greek")
     summary: str = Field(description="2-4 sentence synthesis in Greek, facts only")
     key_developments: list[Development]
