@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { Link } from "react-router";
 import { api } from "../api/client";
+import { useConfig } from "../lib/config";
 import { Icon } from "../lib/icons";
 
 /** "Αποστολή με email" with an inline popover; defaults to the recipients saved in Ειδοποιήσεις. */
@@ -10,6 +11,8 @@ export default function EmailButton({ briefingId }: { briefingId: string }) {
   const [state, setState] = useState<"idle" | "sending" | "sent" | "error">("idle");
   const [msg, setMsg] = useState("");
   const ref = useRef<HTMLDivElement>(null);
+  const cfg = useConfig();
+  const ready = !!cfg.data?.email_configured;
 
   useEffect(() => {
     if (!open) return;
@@ -37,7 +40,13 @@ export default function EmailButton({ briefingId }: { briefingId: string }) {
 
   return (
     <div ref={ref} className="relative">
-      <button className="btn-secondary" onClick={() => { setOpen((o) => !o); setState("idle"); }} aria-expanded={open}>
+      <button
+        className="btn-secondary"
+        onClick={() => { setOpen((o) => !o); setState("idle"); }}
+        aria-expanded={open}
+        disabled={!ready}
+        title={ready ? undefined : cfg.data ? "Η αποστολή email δεν έχει ρυθμιστεί" : undefined}
+      >
         <Icon name="mail" className="size-4" /> Email
       </button>
       {open && (
@@ -56,7 +65,7 @@ export default function EmailButton({ briefingId }: { briefingId: string }) {
           </button>
           {state === "sent" && <p className="fade-in m-0 text-sm text-fact">{msg}</p>}
           {state === "error" && <p className="fade-in m-0 text-sm text-high">{msg}</p>}
-          <Link to="/notifications" className="text-xs">Προγραμματισμένα emails →</Link>
+          <Link to="/settings/notifications" className="text-xs">Προγραμματισμένα emails →</Link>
         </form>
       )}
     </div>

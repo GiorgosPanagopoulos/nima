@@ -268,7 +268,8 @@ Serve the frontend over HTTPS. Then use **Add to Home Screen** in iOS Safari, or
 | `GET` | `/api/v1/topics`, `/sources`, `/config` | Catalogue and runtime settings |
 | `GET` `PUT` | `/api/v1/preferences` | Followed topics and email settings |
 | `POST` | `/api/v1/ingest` | Fetch feeds and check followed stories |
-| `POST` | `/api/v1/briefings/generate` | Build a briefing for `hours` and `topic_ids` |
+| `POST` | `/api/v1/briefings/generate` | Start a background job (202) that builds a briefing for `hours` and `topic_ids`; Web Push when ready |
+| `GET` | `/api/v1/jobs/{id}` | Job progress: `stage`, `percent`, `briefing_id` when done |
 | `GET` | `/api/v1/briefings`, `/briefings/{id}`, `/briefings/{id}/html` | List, read, printable HTML |
 | `POST` | `/api/v1/briefings/{id}/email` | Email a briefing |
 | `POST` | `/api/v1/briefings/{id}/sections/{s}/events/{e}/share` | Regenerate social posts |

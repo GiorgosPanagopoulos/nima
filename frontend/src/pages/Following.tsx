@@ -35,7 +35,7 @@ export default function Following() {
         </div>
         <div className="flex items-center gap-3">
           {note && <span className="fade-in font-mono text-xs text-ink-muted">{note}</span>}
-          <button className="btn-primary" onClick={check} disabled={checking}>
+          <button className="btn-primary" onClick={check} disabled={checking || !follows?.length} title={follows?.length ? undefined : "Δεν παρακολουθείς καμία είδηση"}>
             {checking ? "Έλεγχος πηγών…" : "Έλεγχος τώρα"}
           </button>
         </div>

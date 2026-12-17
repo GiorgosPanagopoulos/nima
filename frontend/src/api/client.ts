@@ -1,5 +1,5 @@
 import type {
-  Answer, AppConfig, Briefing, BriefingSummary, DigestResult, FollowedStory, GenerateResult, IngestReport, Preferences, SearchHit, SharePack, Source, Topic,
+  Answer, AppConfig, Briefing, BriefingJob, BriefingSummary, DigestResult, FollowedStory, IngestReport, Preferences, SearchHit, SharePack, Source, Topic,
 } from "./types";
 
 const BASE = (import.meta.env.VITE_API_BASE ?? "").replace(/\/$/, "") + "/api/v1";
@@ -34,7 +34,8 @@ export const api = {
   briefings: (limit = 50) => req<BriefingSummary[]>(`/briefings?limit=${limit}`),
   briefing: (id: string) => req<Briefing>(`/briefings/${encodeURIComponent(id)}`),
   generate: (hours: number, topic_ids: string[] | null) =>
-    req<GenerateResult>("/briefings/generate", { method: "POST", body: JSON.stringify({ hours, topic_ids }) }),
+    req<BriefingJob>("/briefings/generate", { method: "POST", body: JSON.stringify({ hours, topic_ids }) }),
+  job: (id: string) => req<BriefingJob>(`/jobs/${encodeURIComponent(id)}`),
   regenerateShare: (id: string, s: number, e: number) =>
     req<SharePack>(`/briefings/${encodeURIComponent(id)}/sections/${s}/events/${e}/share`, { method: "POST" }),
   config: () => req<AppConfig>("/config"),
