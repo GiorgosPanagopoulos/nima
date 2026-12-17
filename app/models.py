@@ -142,6 +142,10 @@ class Briefing(_Doc):
     sections: list[BriefingSection]
     stats: BriefingStats
     errors: list[str] = []
+    user_id: str | None = Field(None, exclude=True)  # owner; None = written before ownership (local profile)
+
+    def to_doc(self) -> dict:
+        return {**super().to_doc(), "user_id": self.user_id}
 
 
 _RANK = {"high": 2, "medium": 1, "low": 0}

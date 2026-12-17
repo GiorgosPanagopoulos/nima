@@ -15,6 +15,7 @@ class MongoRepo:
         self.db = MongoClient(uri, tz_aware=True)[db]
         self.db.articles.create_index([("published_at", DESCENDING)])
         self.db.briefings.create_index([("created_at", DESCENDING)])
+        self.db.briefings.create_index([("user_id", 1), ("created_at", DESCENDING)])
         self.db.users.create_index("email", unique=True)
         self.db.follows.create_index("user_id")
         self.db.push_subscriptions.create_index("user_id")
@@ -47,17 +48,22 @@ class MongoRepo:
     def save_briefing(self, b: Briefing) -> None:
         self.db.briefings.replace_one({"_id": b.id}, b.to_doc(), upsert=True)
 
-    def get_briefing(self, briefing_id: str) -> Briefing | None:
-        d = self.db.briefings.find_one({"_id": briefing_id})
+    def get_briefing(self, briefing_id: str, user_id: str | None = None) -> Briefing | None:
+        """user_id: only if that user owns it (None: any owner, for internal callers)."""
+        d = self.db.briefings.find_one({"_id": briefing_id, **(_owner(user_id) if user_id else {})})
         return Briefing.from_doc(d) if d else None
 
-    def list_briefings(self, limit: int = 50) -> list[dict]:
+    def list_briefings(self, limit: int = 50, user_id: str | None = None) -> list[dict]:
         fields = dict.fromkeys(("title", "created_at", "stats", "type", *COVER_FIELDS), 1)
-        cur = self.db.briefings.find({}, fields).sort("created_at", -1).limit(limit)
+        q = _owner(user_id) if user_id else {}
+        cur = self.db.briefings.find(q, fields).sort("created_at", -1).limit(limit)
         return [
             {"id": d.pop("_id"), "cover": briefing_cover(d.pop("sections", [])), **d}
             for d in cur
         ]
+
+    def delete_briefings(self, ids: list[str], user_id: str) -> int:
+        return self.db.briefings.delete_many({"_id": {"$in": ids}, **_owner(user_id)}).deleted_count
 
     def get_preferences(self, user_id: str = LOCAL_USER) -> Preferences:
         d = self.db.preferences.find_one({"_id": user_id}) or {}
@@ -139,6 +145,7 @@ class MongoRepo:
         self.db.preferences.delete_one({"_id": user_id})
         self.db.follows.delete_many({"user_id": user_id})
         self.db.push_subscriptions.delete_many({"user_id": user_id})
+        self.db.briefings.delete_many({"user_id": user_id})
 
     def reassign_user_data(self, src: str, dst: str) -> dict:
         """Move the local profile's data to an account (first switch to accounts)."""
@@ -149,7 +156,8 @@ class MongoRepo:
             self.db.preferences.delete_one({"_id": src})
         f = self.db.follows.update_many(_owner(src), {"$set": {"user_id": dst}}).modified_count
         p = self.db.push_subscriptions.update_many(_owner(src), {"$set": {"user_id": dst}}).modified_count
-        return {"preferences": bool(prefs), "follows": f, "push_subscriptions": p}
+        b = self.db.briefings.update_many(_owner(src), {"$set": {"user_id": dst}}).modified_count
+        return {"preferences": bool(prefs), "follows": f, "push_subscriptions": p, "briefings": b}
 
     def save_login_token(self, h: str, email: str, created_at: datetime, expires_at: datetime) -> None:
         self.db.login_tokens.insert_one({"_id": h, "email": email, "created_at": created_at, "expires_at": expires_at})

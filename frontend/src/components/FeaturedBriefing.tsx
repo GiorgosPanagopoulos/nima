@@ -15,7 +15,7 @@ const IMP: Record<Importance, { label: string; dot: string }> = {
 };
 
 /** Latest briefing: photo of its top story, stats, and its three most important stories. */
-export default function FeaturedBriefing({ b }: { b: BriefingSummary }) {
+export default function FeaturedBriefing({ b, overlay }: { b: BriefingSummary; overlay?: React.ReactNode }) {
   const { data } = useAsync(() => api.briefing(b.id), [b.id]);
   const top = data ? rankedEvents(data).slice(0, 3) : null;
   const heroPhotos: Photo[] = top?.[0]
@@ -26,8 +26,9 @@ export default function FeaturedBriefing({ b }: { b: BriefingSummary }) {
   const headline = top?.[0] ? { title: top[0].e.synthesis.title, topic: top[0].s.topic_name } : b.cover && { title: b.cover.title, topic: b.cover.topic_name };
 
   return (
-    <section className="rise grid gap-4 lg:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)]" aria-label="Τελευταίο briefing">
-      <Link to={href} className="group relative isolate flex min-h-[340px] overflow-hidden rounded-2xl border border-line hover:no-underline max-sm:min-h-[300px]">
+    <section className="rise relative grid has-[[aria-expanded=true]]:z-20 gap-4 lg:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)]" aria-label="Τελευταίο briefing">
+      <div className="relative">
+      <Link to={href} className="group relative isolate flex h-full min-h-[340px] overflow-hidden rounded-2xl border border-line hover:no-underline max-sm:min-h-[300px]">
         <Backdrop photos={heroPhotos} topicId={top?.[0]?.s.topic_id ?? ""} />
         <div className="absolute inset-0 -z-10 bg-gradient-to-t from-[#060a12] via-[#060a12]/80 to-[#060a12]/10" />
         <div className="flex w-full flex-col justify-end gap-3 p-7 text-[#f1f4f9] max-sm:p-5">
@@ -48,6 +49,8 @@ export default function FeaturedBriefing({ b }: { b: BriefingSummary }) {
           </div>
         </div>
       </Link>
+      {overlay}
+      </div>
 
       <div className="card flex flex-col p-5 max-sm:p-4">
         <div className="tech-label mb-3">Κορυφαίες ειδήσεις</div>

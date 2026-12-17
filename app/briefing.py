@@ -147,6 +147,7 @@ def generate_briefing(
     kind: str = "manual",
     fetch_image: ImageFetcher | None = None,
     progress: Progress | None = None,
+    user_id: str | None = None,
 ) -> Briefing:
     report = progress or (lambda stage, info: None)
     now = now or datetime.now(timezone.utc)
@@ -238,6 +239,7 @@ def generate_briefing(
             sources_count=len({r.source_name for r in used.values()}),
         ),
         errors=errors,
+        user_id=user_id,
     )
     repo.save_briefing(b)
     return b

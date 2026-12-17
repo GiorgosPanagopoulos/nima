@@ -52,13 +52,25 @@ class MemRepo:
     def save_briefing(self, b):
         self.briefings[b.id] = b
 
-    def get_briefing(self, briefing_id):
-        return self.briefings.get(briefing_id)
+    @staticmethod
+    def _owns(b, uid):
+        return uid is None or b.user_id == uid or (b.user_id is None and uid == "default")
 
-    def list_briefings(self, limit=50):
+    def get_briefing(self, briefing_id, user_id=None):
+        b = self.briefings.get(briefing_id)
+        return b if b and self._owns(b, user_id) else None
+
+    def list_briefings(self, limit=50, user_id=None):
+        mine = [b for b in self.briefings.values() if self._owns(b, user_id)]
         return [{"id": b.id, "title": b.title, "created_at": b.created_at, "stats": b.stats.model_dump(), "type": b.type,
                  "cover": briefing_cover(b.model_dump()["sections"])}
-                for b in sorted(self.briefings.values(), key=lambda b: b.created_at, reverse=True)[:limit]]
+                for b in sorted(mine, key=lambda b: b.created_at, reverse=True)[:limit]]
+
+    def delete_briefings(self, ids, user_id):
+        gone = [i for i in ids if i in self.briefings and self._owns(self.briefings[i], user_id)]
+        for i in gone:
+            del self.briefings[i]
+        return len(gone)
 
     def save_push(self, sub, user_id="default"):
         self.push[sub.id] = (user_id, sub)
@@ -127,6 +139,7 @@ class MemRepo:
         self.prefs.pop(uid, None)
         self.follows = {k: f for k, f in self.follows.items() if f.user_id != uid}
         self.push = {k: v for k, v in self.push.items() if v[0] != uid}
+        self.briefings = {k: b for k, b in self.briefings.items() if b.user_id != uid}
 
     def save_login_token(self, h, email, created_at, expires_at):
         self.login_tokens[h] = {"_id": h, "email": email, "created_at": created_at, "expires_at": expires_at}

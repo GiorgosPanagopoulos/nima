@@ -3,8 +3,9 @@ from functools import lru_cache
 from html import escape
 from urllib.parse import urlencode
 
-from typing import Annotated
+from typing import Annotated, Literal
 from urllib.parse import urlparse
+from zoneinfo import ZoneInfo
 
 from fastapi import Depends, FastAPI, HTTPException, Query, Request, Response
 from fastapi.middleware.cors import CORSMiddleware
@@ -23,7 +24,7 @@ from .llm import make_provider
 from .mailer import EmailNotConfigured, build_message, smtp_sender
 from .models import Briefing, Preferences, PushSubscription
 from .push import broadcast, maybe_sender, payload
-from .render import render_html
+from .render import render_html, render_markdown
 from .repo import MongoRepo
 from .social import build_share_pack
 
@@ -137,8 +138,8 @@ class AskRequest(BaseModel):
     source_ids: list[str] | None = None
 
 
-def _get(briefing_id: str) -> Briefing:
-    b = repo().get_briefing(briefing_id)
+def _get(briefing_id: str, uid: str) -> Briefing:
+    b = repo().get_briefing(briefing_id, uid)
     if not b:
         raise HTTPException(404, "briefing not found")
     return b
@@ -196,7 +197,7 @@ def _sender():
 
 @app.post("/api/v1/briefings/{briefing_id}/email")
 def email_briefing(briefing_id: str, req: EmailRequest, uid: Uid, request: Request):
-    b = _get(briefing_id)
+    b = _get(briefing_id, uid)
     send = _sender()
     user = request.state.user
     if user is not None:
@@ -321,7 +322,7 @@ def follow(req: FollowRequest, uid: Uid):
     from .follow import FollowError, follow_event
 
     try:
-        return follow_event(repo(), embedder(), _get(req.briefing_id), req.section, req.event, user_id=uid).public()
+        return follow_event(repo(), embedder(), _get(req.briefing_id, uid), req.section, req.event, user_id=uid).public()
     except FollowError as exc:
         raise HTTPException(404, str(exc))
 
@@ -375,7 +376,7 @@ def generate(req: GenerateRequest, uid: Uid):
 
     def work(progress):
         return generate_briefing(r, model, emb, topics, hours=req.hours, topic_ids=req.topic_ids,
-                                 cfg=settings, progress=progress)
+                                 cfg=settings, progress=progress, user_id=uid)
 
     return jobs().submit(work, on_done=lambda b: _notify_ready(b, uid))
 
@@ -417,25 +418,53 @@ def ask(req: AskRequest):
 
 
 @app.get("/api/v1/briefings")
-def list_briefings(limit: int = 50):
-    return repo().list_briefings(limit)
+def list_briefings(uid: Uid, limit: int = Query(50, ge=1, le=500)):
+    return repo().list_briefings(limit, uid)
+
+
+class DeleteBriefings(BaseModel):
+    ids: list[str] = Field(min_length=1, max_length=500)
+
+
+@app.post("/api/v1/briefings/delete")
+def delete_briefings(req: DeleteBriefings, uid: Uid):
+    """Bulk delete; ids the user does not own are skipped."""
+    return {"deleted": repo().delete_briefings(req.ids, uid)}
 
 
 @app.get("/api/v1/briefings/{briefing_id}", response_model=Briefing)
-def get_briefing(briefing_id: str):
-    return _get(briefing_id)
+def get_briefing(briefing_id: str, uid: Uid):
+    return _get(briefing_id, uid)
+
+
+@app.delete("/api/v1/briefings/{briefing_id}", status_code=204)
+def delete_briefing(briefing_id: str, uid: Uid):
+    if not repo().delete_briefings([briefing_id], uid):
+        raise HTTPException(404, "briefing not found")
+    return Response(status_code=204)
 
 
 @app.get("/api/v1/briefings/{briefing_id}/html", response_class=HTMLResponse)
-def get_briefing_html(briefing_id: str):
-    return render_html(_get(briefing_id), settings.timezone)
+def get_briefing_html(briefing_id: str, uid: Uid, print_: bool = Query(False, alias="print")):
+    """print=1 opens the browser's print dialog (Save as PDF)."""
+    return render_html(_get(briefing_id, uid), settings.timezone, auto_print=print_)
+
+
+@app.get("/api/v1/briefings/{briefing_id}/export")
+def export_briefing(briefing_id: str, uid: Uid, format: Literal["md", "json"] = "md"):
+    b = _get(briefing_id, uid)
+    name = f"nima-{b.created_at.astimezone(ZoneInfo(settings.timezone)):%Y%m%d-%H%M}.{format}"
+    headers = {"Content-Disposition": f'attachment; filename="{name}"'}
+    if format == "json":
+        return Response(b.model_dump_json(indent=2), media_type="application/json", headers=headers)
+    return Response(render_markdown(b, settings.timezone), media_type="text/markdown; charset=utf-8", headers=headers)
 
 
 @app.post("/api/v1/briefings/{briefing_id}/sections/{s}/events/{e}/share")
-def regenerate_share(briefing_id: str, s: int, e: int):
+def regenerate_share(briefing_id: str, s: int, e: int, uid: Uid):
     if not settings.social_sharing_enabled:
         raise HTTPException(403, "social sharing is disabled")
-    b = _get(briefing_id)
+    b = _get(briefing_id, uid)
     try:
         ev = b.sections[s].events[e]
     except IndexError:

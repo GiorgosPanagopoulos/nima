@@ -42,7 +42,7 @@ def run_digest(
         run_ingest(sources, repo)
     b = generate_briefing(
         repo, llm, embedder, topics, hours=prefs.email.hours, topic_ids=email_topic_ids(prefs),
-        now=now, cfg=cfg, kind="scheduled", fetch_image=fetch_image,
+        now=now, cfg=cfg, kind="scheduled", fetch_image=fetch_image, user_id=user_id,
     )
     if not should_send(b, prefs):
         return {"sent": False, "reason": "nothing to report", "briefing_id": b.id}

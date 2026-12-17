@@ -23,12 +23,15 @@ ul{padding-left:1.1rem} .sub{font-weight:600;margin:.8rem 0 .2rem}
 .share{background:#f7f8fa;border-radius:8px;padding:.6rem .8rem;margin-top:.8rem}
 .share textarea{width:100%;min-height:5rem;font:inherit;font-size:.85rem;margin:.3rem 0}
 .share a,.share button{font-size:.8rem;margin-right:.4rem}
+@media print{.share{display:none}body{margin:0 auto}a{color:inherit}}
 .ai{border-left:4px solid #c9a227;background:#fbf6e6;padding:.6rem .9rem;border-radius:6px;font-size:.88rem;margin:1rem 0}
 """
 
 JS = """
 function copyAndOpen(id,url){const t=document.getElementById(id);navigator.clipboard.writeText(t.value).finally(()=>window.open(url,'_blank','noopener'))}
 """
+
+PRINT_JS = "addEventListener('load',()=>setTimeout(print,300));"
 
 
 def _ts(dt, tz) -> str:
@@ -51,12 +54,15 @@ def _share(ev: BriefingEvent, key: str) -> str:
     return "".join(out)
 
 
-def render_html(b: Briefing, tz: str = "Europe/Athens", *, for_email: bool = False, app_url: str | None = None) -> str:
-    """for_email: no script and no share boxes (mail clients strip JS); app_url adds an "open in Nima" link."""
+def render_html(
+    b: Briefing, tz: str = "Europe/Athens", *, for_email: bool = False, app_url: str | None = None, auto_print: bool = False,
+) -> str:
+    """for_email: no script and no share boxes (mail clients strip JS); app_url adds an "open in Nima" link.
+    auto_print: open the print dialog on load (the browser's Save as PDF)."""
     parts = [
         f"<!DOCTYPE html><html lang='el'><head><meta charset='utf-8'><title>{escape(b.title)}</title>"
         f"{ai_meta_html(b.llm_model, b.title, b.created_at.isoformat(), json_ld=not for_email)}"
-        f"<style>{CSS}</style>" + ("" if for_email else f"<script>{JS}</script>") + "</head><body>",
+        f"<style>{CSS}</style>" + ("" if for_email else f"<script>{JS}{PRINT_JS if auto_print else ''}</script>") + "</head><body>",
         f"<h1>{escape(b.title)}</h1>",
         f"<div class='meta'>Περίοδος {_ts(b.period_from, tz)} - {_ts(b.period_to, tz)} · "
         f"{b.stats.articles_count} άρθρα · {b.stats.events_count} γεγονότα · {b.stats.sources_count} πηγές · "
@@ -119,3 +125,46 @@ def render_html(b: Briefing, tz: str = "Europe/Athens", *, for_email: bool = Fal
         parts.append("<p class='meta'>Λαμβάνεις αυτό το email επειδή ενεργοποίησες τα briefings με email στο Nima.</p>")
     parts.append("</body></html>")
     return "".join(parts)
+
+
+def _md(text: str) -> str:
+    # keep model text from turning into Markdown structure
+    return text.replace("\\", "\\\\").replace("[", "\\[").replace("]", "\\]").replace("*", "\\*").replace("_", "\\_")
+
+
+def render_markdown(b: Briefing, tz: str = "Europe/Athens") -> str:
+    """Markdown export; links come from the stored sources, never from model text."""
+    out = [
+        f"# {_md(b.title)}",
+        "",
+        f"Περίοδος {_ts(b.period_from, tz)} - {_ts(b.period_to, tz)} · {b.stats.articles_count} άρθρα · "
+        f"{b.stats.events_count} γεγονότα · {b.stats.sources_count} πηγές · AI: {b.llm_model}",
+        "",
+        f"> **Περιεχόμενο τεχνητής νοημοσύνης.** {ai_notice(b.llm_model)}",
+    ]
+    for sec in b.sections:
+        out += ["", f"## {_md(sec.topic_name)}"]
+        for ev in sec.events:
+            s = ev.synthesis
+            num = {r.article_id: n for n, r in enumerate(ev.sources, start=1)}
+
+            def cites(ids):
+                return " ".join(f"[[{num[i]}]](<{ev.sources[num[i] - 1].url}>)" for i in ids if i in num)
+
+            out += ["", f"### {_md(s.title)}", "",
+                    f"Σημασία: {IMP_LABEL[s.importance]} · Ανεξάρτητες πηγές: {ev.independent_sources}", "", _md(s.summary)]
+            if s.key_developments:
+                out += ["", "**Εξελίξεις**", ""]
+                out += [f"- *{KIND_LABEL[d.kind]}:* {_md(d.text)} {cites(d.article_ids)}".rstrip() for d in s.key_developments]
+            if s.common_points:
+                out += ["", "**Κοινά σημεία**", ""] + [f"- {_md(x)}" for x in s.common_points]
+            if s.differences_between_sources:
+                out += ["", "**Διαφορές μεταξύ πηγών**", ""] + [f"- {_md(x)}" for x in s.differences_between_sources]
+            if s.analysis:
+                out += ["", "**Ανάλυση**", "", _md(s.analysis)]
+            if s.assessment:
+                out += ["", "**Εκτίμηση (ΤΝ)**", "", f"*{_md(s.assessment)}*"]
+            out += ["", "**Πηγές**", ""]
+            out += [f"{n}. {_md(r.source_name)} · {_ts(r.published_at, tz)} · [{_md(r.title)}](<{r.url}>)"
+                    for n, r in enumerate(ev.sources, start=1)]
+    return "\n".join(out) + "\n"
