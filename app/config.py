@@ -52,6 +52,15 @@ class Settings(BaseSettings):
     public_url: str = ""
     # Run the email scheduler inside the API process (single worker only)
     scheduler_enabled: bool = False
+    # Web Push (mobile/desktop notifications). Generate with: python -m app.cli vapid-keys
+    vapid_public_key: str = ""
+    vapid_private_key: str = ""
+    vapid_subject: str = "mailto:admin@localhost"
+
+    @property
+    def push_configured(self) -> bool:
+        return bool(self.vapid_public_key and self.vapid_private_key)
+
     # Followed stories: similarity of a new article to the story centroid, and how often to check
     follow_threshold: float = 0.86
     follow_check_minutes: int = 30

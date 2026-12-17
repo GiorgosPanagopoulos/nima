@@ -2,6 +2,7 @@ import { useState } from "react";
 import { Link } from "react-router";
 import { api } from "../api/client";
 import type { EmailPrefs } from "../api/types";
+import PushCard from "../components/PushCard";
 import { ErrorBox, Loading, SaveBadge, Toggle } from "../components/Status";
 import { TopicIcon } from "../lib/icons";
 import { useAsync } from "../lib/useAsync";
@@ -38,7 +39,7 @@ export default function Notifications() {
     setRun({ busy: true });
     try {
       const r = await api.runDigest();
-      setRun({ busy: false, ok: r.sent, msg: r.sent ? `Στάλθηκε σε ${r.recipients} παραλήπτες.` : r.reason === "nothing to report" ? "Δεν υπήρχαν ειδήσεις για αποστολή." : (r.reason ?? "Δεν στάλθηκε.") });
+      setRun({ busy: false, ok: r.sent, msg: r.sent ? `Στάλθηκε${r.recipients ? ` σε ${r.recipients} παραλήπτες` : ""}${r.push?.sent ? ` και σε ${r.push.sent} συσκευές` : ""}.` : r.reason === "nothing to report" ? "Δεν υπήρχαν ειδήσεις για αποστολή." : (r.reason ?? "Δεν στάλθηκε.") });
     } catch (err) {
       setRun({ busy: false, ok: false, msg: (err as Error).message });
     }
@@ -57,6 +58,8 @@ export default function Notifications() {
       </header>
       {error && <ErrorBox error={error} />}
 
+      {cfg.data && <PushCard prefs={prefs} configured={cfg.data.push_configured} update={update} />}
+
       {cfg.data && !smtpOk && (
         <div className="fade-in rounded-lg border border-warn-line bg-warn-bg px-4 py-3 text-sm text-warn">
           Το SMTP δεν έχει ρυθμιστεί. Συμπλήρωσε τα <code>SMTP_*</code> στο <code>.env</code> του backend για να φεύγουν emails.
@@ -64,8 +67,8 @@ export default function Notifications() {
         </div>
       )}
 
-      <section className="card rise flex flex-col gap-5 p-6" style={{ "--i": 0 } as React.CSSProperties}>
-        <Row title="Προγραμματισμένο briefing με email" hint="Το Nima συλλέγει άρθρα, φτιάχνει briefing και το στέλνει στις ώρες που ορίζεις.">
+      <section className="card rise flex flex-col gap-5 p-6" style={{ "--i": 2 } as React.CSSProperties}>
+        <Row title="Προγραμματισμένο briefing" hint="Στις ώρες που ορίζεις, το Nima συλλέγει άρθρα, φτιάχνει briefing και το στέλνει με email ή ειδοποίηση.">
           <Toggle checked={e.enabled} onChange={(v) => set({ enabled: v })} label="Προγραμματισμένο email" />
         </Row>
 
@@ -154,14 +157,14 @@ export default function Notifications() {
         </div>
 
         <div className="flex flex-wrap items-center gap-3 border-t border-line pt-4">
-          <button className="btn-primary" onClick={runNow} disabled={run.busy || !smtpOk || e.recipients.length === 0 || save === "saving"}>
+          <button className="btn-primary" onClick={runNow} disabled={run.busy || !(smtpOk || cfg.data?.push_configured) || save === "saving"}>
             {run.busy ? "Δημιουργία και αποστολή…" : "Αποστολή briefing τώρα"}
           </button>
           {run.msg && <span className={`fade-in text-sm ${run.ok ? "text-fact" : "text-ink-soft"}`}>{run.msg}</span>}
         </div>
       </section>
 
-      <section className="card rise flex flex-col gap-4 p-6" style={{ "--i": 1 } as React.CSSProperties}>
+      <section className="card rise flex flex-col gap-4 p-6" style={{ "--i": 3 } as React.CSSProperties}>
         <Row title="Email για νέες εξελίξεις σε ειδήσεις που παρακολουθείς" hint="Στέλνεται όταν βρεθούν νέα άρθρα για ειδήσεις με «Παρακολούθηση».">
           <Toggle checked={e.follow_alerts} onChange={(v) => set({ follow_alerts: v })} label="Email για παρακολουθούμενες ειδήσεις" />
         </Row>

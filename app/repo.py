@@ -2,7 +2,7 @@ from datetime import datetime
 
 from pymongo import DESCENDING, MongoClient, UpdateOne
 
-from .models import Article, Briefing, FollowedStory, Preferences
+from .models import Article, Briefing, FollowedStory, Preferences, PushSubscription
 
 PREFS_ID = "default"
 
@@ -83,3 +83,12 @@ class MongoRepo:
 
     def delete_follow(self, follow_id: str) -> bool:
         return self.db.follows.delete_one({"_id": follow_id}).deleted_count > 0
+
+    def save_push(self, sub: PushSubscription) -> None:
+        self.db.push_subscriptions.replace_one({"_id": sub.id}, {"_id": sub.id, **sub.model_dump()}, upsert=True)
+
+    def list_push(self) -> list[PushSubscription]:
+        return [PushSubscription.model_validate({k: v for k, v in d.items() if k != "_id"}) for d in self.db.push_subscriptions.find()]
+
+    def delete_push(self, sub_id: str) -> bool:
+        return self.db.push_subscriptions.delete_one({"_id": sub_id}).deleted_count > 0

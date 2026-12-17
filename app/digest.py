@@ -26,11 +26,16 @@ def should_send(b: Briefing, prefs: Preferences) -> bool:
 
 
 def run_digest(
-    repo, llm, embedder, topics: list[Topic], sources: list[Source], cfg: Settings, send: Sender,
-    *, now: datetime | None = None, ingest: bool = True, fetch_image=None,
+    repo, llm, embedder, topics: list[Topic], sources: list[Source], cfg: Settings, send: Sender | None,
+    *, now: datetime | None = None, ingest: bool = True, fetch_image=None, push=None,
 ) -> dict:
+    """Build the scheduled briefing and deliver it by email (send) and/or Web Push (push)."""
+    from .push import broadcast, payload
+
     prefs = repo.get_preferences()
-    if not prefs.email.recipients:
+    want_email = bool(send and prefs.email.recipients)
+    want_push = bool(push and prefs.push.briefings and repo.list_push())
+    if not (want_email or want_push):
         return {"sent": False, "reason": "no recipients"}
     if ingest:
         run_ingest(sources, repo)
@@ -40,8 +45,16 @@ def run_digest(
     )
     if not should_send(b, prefs):
         return {"sent": False, "reason": "nothing to report", "briefing_id": b.id}
-    send(build_message(b, prefs.email.recipients, cfg))
-    return {"sent": True, "briefing_id": b.id, "recipients": len(prefs.email.recipients)}
+    out = {"sent": True, "briefing_id": b.id, "recipients": 0}
+    if want_email:
+        send(build_message(b, prefs.email.recipients, cfg))
+        out["recipients"] = len(prefs.email.recipients)
+    if want_push:
+        events = [e for sec in b.sections for e in sec.events]
+        top = max(events, key=lambda e: (e.synthesis.importance == "high", e.independent_sources))
+        out["push"] = broadcast(repo, push, payload(
+            b.title, f"{len(events)} γεγονότα · {top.synthesis.title}", f"/briefings/{b.id}", tag="briefing"))
+    return out
 
 
 def due_slot(now: datetime, times: list[str], tz: str) -> str | None:
