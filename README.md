@@ -22,7 +22,7 @@
 ![Vite](https://img.shields.io/badge/Vite-8-646CFF?style=for-the-badge&logo=vite&logoColor=white)
 ![Tailwind CSS](https://img.shields.io/badge/Tailwind_CSS-v4-06B6D4?style=for-the-badge&logo=tailwindcss&logoColor=white)
 ![PWA](https://img.shields.io/badge/PWA-installable-5A0FC8?style=for-the-badge&logo=pwa&logoColor=white)
-![Tests](https://img.shields.io/badge/tests-44_passing-2E7D4F?style=for-the-badge&logo=pytest&logoColor=white)
+![Tests](https://img.shields.io/badge/tests-57_passing-2E7D4F?style=for-the-badge&logo=pytest&logoColor=white)
 
 </div>
 
@@ -288,7 +288,7 @@ Interactive docs: `http://localhost:8000/docs`.
 ## 🧪 Tests
 
 ```bash
-pytest -q        # 44 tests, no network, no LLM, no MongoDB needed
+pytest -q        # 57 tests, no network, no LLM, no MongoDB needed
 ```
 
 The tests cover feed parsing and URL canonicalisation, accent-insensitive keyword stems, wire-copy detection, clustering, rejection of invented citation ids, synthesis retries, end-to-end briefing generation with a fake LLM and embedder, the `og:image` fallback, the `Γενικά` topic, preference validation, email rendering (text and HTML, no script), the once-per-slot scheduler, follow matching and alerts, and the preferences, email and follow API endpoints.
