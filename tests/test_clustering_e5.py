@@ -250,3 +250,50 @@ def test_title_keyword_needs_embedding_support():
     a = make_article(0, "ert", "Ο Μαδούρο διεκδικεί ασυλία", "Δικαστήριο στη Νέα Υόρκη")
     hits = assign_topics([a], np.array([v]), topics, tv, threshold=0.82, margin=0.02)[0]
     assert hits == ["international"]
+
+
+def test_real_run_keyword_cases():
+    """Cases from the first real run (17/12/2026)."""
+    from app.cluster import _kw_pattern
+    from app.config import load_topics
+    from app.text import fold
+
+    kws = {t.id: [_kw_pattern(k) for k in t.keywords] for t in load_topics()}
+    hit = lambda tid, text: any(p.search(fold(text)) for p in kws[tid])  # noqa: E731
+    assert not hit("environment", "Νέος Κόσμος: Πυρκαγιά τα ξημερώματα σε καφετέρια")
+    assert hit("environment", "Μεγάλη δασική πυρκαγιά στην Εύβοια")
+    assert not hit("environment", "Ασφαλές ψηφιακό περιβάλλον για τους ανήλικους στο TikTok")
+    assert not hit("science", "Έρευνα που διήρκεσε μεγάλο χρονικό διάστημα")
+    assert hit("greece", "«Χωριάτικο»: Πόρισμα από την Αρχή για το Ξέπλυμα")
+    assert hit("economy", "Συντάξεις Ιανουαρίου 2027: οι ημερομηνίες πληρωμής")
+
+
+def test_feed_level_topics():
+    tvecs, art = _topic_space()
+    a = make_article(0, "bbc-world", "Trump vetoes Epstein files bill", "Minutes before the deadline")
+    hits = assign_topics([a], np.array([art(None)]), TOPICS, tvecs, 0.84, 0.03, 0.015,
+                         source_topics={"bbc-world": ["international"]})
+    assert hits == [["international"]]
+
+
+def test_embedding_alone_needs_a_clear_lead():
+    tvecs, art = _topic_space()
+    v = art("health", w=0.04) + art("economy", w=0.04)  # two topics equally close
+    v = v / np.linalg.norm(v)
+    a = make_article(0, "in", "Χωρίς λέξεις-κλειδιά", "Κείμενο")
+    assert assign_topics([a], np.array([v]), TOPICS, tvecs, 0.80, 0.0, 0.015) == [[]]
+
+
+def test_same_outlet_template_titles_do_not_merge():
+    # one outlet's service pieces share a style (~0.89), a real story across outlets ~0.91
+    e = E5Like(21, common=0.80, topic=0.095, event=0.0)
+    template = [e.vec("service", f"s{k}", jitter=0.0) for k in range(3)]
+    e.topic, e.event = 0.0, 0.14
+    story = [e.vec("x", "pensions", jitter=0.0) for _ in range(3)]
+    vecs = np.array(template + story)
+    arts = [make_article(i, "cnngr" if i < 3 else f"s{i}", f"t{i}", f"b{i}", minutes=100 - i) for i in range(6)]
+    raw = vecs @ vecs.T
+    assert raw[:3, :3][np.triu_indices(3, 1)].mean() >= 0.88  # without the penalty these would merge
+    clusters = cluster_events(arts, vecs, 0.88)
+    assert sorted(max(clusters, key=len)) == [3, 4, 5]
+    assert sum(1 for c in clusters if len(c) == 1) == 3

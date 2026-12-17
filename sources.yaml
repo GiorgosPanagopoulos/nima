@@ -32,33 +32,40 @@ sources:
     url: https://www.bbc.com/news/world
     feed_url: https://feeds.bbci.co.uk/news/world/rss.xml
     lang: en
+    topics: [international]  # feed-level topic: every article counts for it
   - id: guardian-world
     name: The Guardian
     url: https://www.theguardian.com/world
     feed_url: https://www.theguardian.com/world/rss
     lang: en
+    topics: [international]  # feed-level topic: every article counts for it
   - id: aljazeera
     name: Al Jazeera
     url: https://www.aljazeera.com
     feed_url: https://www.aljazeera.com/xml/rss/all.xml
     lang: en
+    topics: [international]  # feed-level topic: every article counts for it
   - id: dw
     name: DW
     url: https://www.dw.com/en
     feed_url: https://rss.dw.com/rdf/rss-en-world
     lang: en
+    topics: [international]  # feed-level topic: every article counts for it
   - id: politico-eu
     name: Politico Europe
     url: https://www.politico.eu
     feed_url: https://www.politico.eu/feed/
     lang: en
+    topics: [eu]  # feed-level topic: every article counts for it
   - id: defensenews
     name: Defense News
     url: https://www.defensenews.com
     feed_url: https://www.defensenews.com/arc/outboundfeeds/rss/
     lang: en
+    topics: [defence]  # feed-level topic: every article counts for it
   - id: arstechnica
     name: Ars Technica
     url: https://arstechnica.com
     feed_url: https://feeds.arstechnica.com/arstechnica/index
     lang: en
+    topics: [tech-ai]  # feed-level topic: every article counts for it

@@ -147,6 +147,7 @@ def generate_briefing(
     kind: str = "manual",
     fetch_image: ImageFetcher | None = None,
     progress: Progress | None = None,
+    source_topics: dict[str, list[str]] | None = None,
 ) -> Briefing:
     report = progress or (lambda stage, info: None)
     now = now or datetime.now(timezone.utc)
@@ -170,8 +171,17 @@ def generate_briefing(
     vecs = np.asarray([a.embedding for a in arts], dtype=np.float32)
     tvecs = embedder.embed([topic_text(t) for t in all_topics], "query")
     report("group", {"articles": len(arts)})
-    art_topics = assign_topics(arts, vecs, all_topics, tvecs, cfg.topic_threshold, cfg.topic_margin)
-    clusters = cluster_events(arts, vecs, effective_event_threshold(vecs, cfg.event_threshold))
+    if source_topics is None:
+        from .config import load_sources
+
+        source_topics = {s.id: s.topics for s in load_sources() if s.topics}
+    art_topics = assign_topics(
+        arts, vecs, all_topics, tvecs, cfg.topic_threshold, cfg.topic_margin, cfg.topic_gap, source_topics
+    )
+    clusters = cluster_events(
+        arts, vecs, effective_event_threshold(vecs, cfg.event_threshold),
+        same_source_penalty=cfg.event_same_source_penalty,
+    )
     cl_topics = [cluster_topics(idx, art_topics, cfg.topic_min_share) for idx in clusters]
 
     meta: dict[int, _Cluster] = {}
