@@ -24,3 +24,41 @@ sources:
     name: CNN Greece
     url: https://www.cnn.gr
     feed_url: https://www.cnn.gr/?format=feed&type=rss   # unverified
+
+  # --- International (English). Briefings are still written in Greek, with links to the originals.
+  # Added 14/12/2026, not yet verified from a network that allows them: run check-sources.
+  - id: bbc-world
+    name: BBC World
+    url: https://www.bbc.com/news/world
+    feed_url: https://feeds.bbci.co.uk/news/world/rss.xml
+    lang: en
+  - id: guardian-world
+    name: The Guardian
+    url: https://www.theguardian.com/world
+    feed_url: https://www.theguardian.com/world/rss
+    lang: en
+  - id: aljazeera
+    name: Al Jazeera
+    url: https://www.aljazeera.com
+    feed_url: https://www.aljazeera.com/xml/rss/all.xml
+    lang: en
+  - id: dw
+    name: DW
+    url: https://www.dw.com/en
+    feed_url: https://rss.dw.com/rdf/rss-en-world
+    lang: en
+  - id: politico-eu
+    name: Politico Europe
+    url: https://www.politico.eu
+    feed_url: https://www.politico.eu/feed/
+    lang: en
+  - id: defensenews
+    name: Defense News
+    url: https://www.defensenews.com
+    feed_url: https://www.defensenews.com/arc/outboundfeeds/rss/
+    lang: en
+  - id: arstechnica
+    name: Ars Technica
+    url: https://arstechnica.com
+    feed_url: https://feeds.arstechnica.com/arstechnica/index
+    lang: en

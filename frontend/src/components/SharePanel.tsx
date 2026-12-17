@@ -29,7 +29,7 @@ export default function SharePanel({ share, onRegenerate }: Props) {
   return (
     <section className="flex flex-col gap-3 rounded-[10px] border border-line bg-inset p-4" aria-label="Κοινοποίηση">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <h4 className="m-0 text-sm font-bold text-ink-strong">Κοινοποίηση</h4>
+        <h4 className="tech-label m-0">Posts για κοινωνικά δίκτυα</h4>
         <div className="flex flex-wrap items-center gap-3 text-xs text-ink-muted">
           {share && <span>Link στο post: {hostOf(share.url)} (πρώτη πηγή)</span>}
           <button className="text-link hover:text-link-hover disabled:opacity-50" onClick={regen} disabled={busy}>

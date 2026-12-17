@@ -84,6 +84,53 @@ def cmd_inspect(args):
         print()
 
 
+def _digest_job():
+    from .config import load_topics
+    from .digest import run_digest
+    from .embed import E5Embedder
+    from .llm import make_provider
+    from .mailer import smtp_sender
+    from .repo import MongoRepo
+
+    repo = MongoRepo(settings.mongo_uri, settings.mongo_db)
+    return repo, lambda: run_digest(
+        repo, make_provider(settings), E5Embedder(settings.embedding_model), load_topics(), load_sources(),
+        settings, smtp_sender(settings),
+    )
+
+
+def cmd_digest(_):
+    """Ingest, build the email briefing and send it now (for cron/launchd)."""
+    _, job = _digest_job()
+    print(json.dumps(job(), ensure_ascii=False))
+
+
+def cmd_scheduler(_):
+    """Long-running: send email briefings at the times set in preferences."""
+    from .digest import Scheduler
+
+    from .embed import E5Embedder
+    from .follow import check_follows, notify_follows
+    from .ingest import run_ingest
+    from .mailer import EmailNotConfigured, smtp_sender
+
+    repo, job = _digest_job()
+    emb = E5Embedder(settings.embedding_model)
+
+    def follow_job():
+        run_ingest(load_sources(), repo)
+        found = check_follows(repo, emb, settings)
+        try:
+            send = smtp_sender(settings)
+        except EmailNotConfigured:
+            send = None
+        notify_follows(repo, found, settings, send)
+        return {"stories_updated": len(found)}
+
+    print("scheduler running, Ctrl+C to stop")
+    Scheduler(lambda: job, repo, settings, follow_job=follow_job).run_forever()
+
+
 def main():
     logging.basicConfig(level=logging.INFO, format="%(levelname)s %(name)s: %(message)s")
     p = argparse.ArgumentParser(prog="nima")
@@ -99,6 +146,8 @@ def main():
     i.add_argument("--hours", type=int, default=24)
     i.add_argument("--top", type=int, default=20)
     i.set_defaults(fn=cmd_inspect)
+    sub.add_parser("digest").set_defaults(fn=cmd_digest)
+    sub.add_parser("scheduler").set_defaults(fn=cmd_scheduler)
     args = p.parse_args()
     args.fn(args)
 

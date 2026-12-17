@@ -1,5 +1,5 @@
 import type {
-  Answer, Briefing, BriefingSummary, GenerateResult, IngestResult, SearchHit, SharePack, Source, Topic,
+  Answer, AppConfig, Briefing, BriefingSummary, DigestResult, FollowedStory, GenerateResult, IngestReport, Preferences, SearchHit, SharePack, Source, Topic,
 } from "./types";
 
 const BASE = (import.meta.env.VITE_API_BASE ?? "").replace(/\/$/, "") + "/api/v1";
@@ -17,23 +17,41 @@ async function req<T>(path: string, init?: RequestInit): Promise<T> {
     let msg = res.statusText;
     try {
       const body = await res.json();
-      msg = typeof body.detail === "string" ? body.detail : JSON.stringify(body.detail ?? body);
+      const d = body.detail;
+      msg = typeof d === "string" ? d
+        : Array.isArray(d) ? d.map((e: { msg?: string }) => e.msg ?? JSON.stringify(e)).join("; ")
+        : JSON.stringify(d ?? body);
     } catch { /* non-JSON error */ }
     throw new ApiError(res.status, msg);
   }
-  return res.json() as Promise<T>;
+  return (res.status === 204 ? null : res.json()) as Promise<T>;
 }
 
 export const api = {
   topics: () => req<Topic[]>("/topics"),
   sources: () => req<Source[]>("/sources"),
-  ingest: () => req<IngestResult>("/ingest", { method: "POST" }),
+  ingest: () => req<IngestReport>("/ingest", { method: "POST" }),
   briefings: (limit = 50) => req<BriefingSummary[]>(`/briefings?limit=${limit}`),
   briefing: (id: string) => req<Briefing>(`/briefings/${encodeURIComponent(id)}`),
   generate: (hours: number, topic_ids: string[] | null) =>
     req<GenerateResult>("/briefings/generate", { method: "POST", body: JSON.stringify({ hours, topic_ids }) }),
   regenerateShare: (id: string, s: number, e: number) =>
     req<SharePack>(`/briefings/${encodeURIComponent(id)}/sections/${s}/events/${e}/share`, { method: "POST" }),
+  config: () => req<AppConfig>("/config"),
+  preferences: () => req<Preferences>("/preferences"),
+  savePreferences: (p: Preferences) => req<Preferences>("/preferences", { method: "PUT", body: JSON.stringify(p) }),
+  emailBriefing: (id: string, to: string[] | null) =>
+    req<{ sent: boolean; recipients: number }>(`/briefings/${encodeURIComponent(id)}/email`, {
+      method: "POST",
+      body: JSON.stringify({ to }),
+    }),
+  follows: () => req<FollowedStory[]>("/follows"),
+  follow: (briefing_id: string, section: number, event: number) =>
+    req<FollowedStory>("/follows", { method: "POST", body: JSON.stringify({ briefing_id, section, event }) }),
+  unfollow: (id: string) => req<null>(`/follows/${encodeURIComponent(id)}`, { method: "DELETE" }),
+  markSeen: (id: string) => req<FollowedStory>(`/follows/${encodeURIComponent(id)}/seen`, { method: "POST" }),
+  checkFollows: () => req<IngestReport["follows"]>("/follows/check", { method: "POST" }),
+  runDigest: () => req<DigestResult>("/digest/run", { method: "POST" }),
   search: (q: string, hours: number, signal?: AbortSignal) =>
     req<SearchHit[]>(`/search?${new URLSearchParams({ q, hours: String(hours) })}`, { signal }),
   ask: (question: string, hours: number, signal?: AbortSignal) =>

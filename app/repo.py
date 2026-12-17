@@ -2,7 +2,9 @@ from datetime import datetime
 
 from pymongo import DESCENDING, MongoClient, UpdateOne
 
-from .models import Article, Briefing
+from .models import Article, Briefing, FollowedStory, Preferences
+
+PREFS_ID = "default"
 
 
 class MongoRepo:
@@ -43,3 +45,41 @@ class MongoRepo:
             {}, {"title": 1, "created_at": 1, "stats": 1, "type": 1}
         ).sort("created_at", -1).limit(limit)
         return [{**d, "id": d.pop("_id")} for d in cur]
+
+    def get_preferences(self) -> Preferences:
+        d = self.db.preferences.find_one({"_id": PREFS_ID}) or {}
+        d.pop("_id", None)
+        d.pop("last_digest_slot", None)
+        return Preferences.model_validate(d)
+
+    def save_preferences(self, p: Preferences) -> None:
+        self.db.preferences.update_one({"_id": PREFS_ID}, {"$set": p.model_dump()}, upsert=True)
+
+    def claim_digest_slot(self, slot: str) -> bool:
+        """Atomically mark a schedule slot as sent; False if another run already claimed it."""
+        r = self.db.preferences.update_one(
+            {"_id": PREFS_ID, "last_digest_slot": {"$ne": slot}}, {"$set": {"last_digest_slot": slot}}, upsert=False
+        )
+        if r.matched_count:
+            return True
+        # no prefs doc yet
+        if not self.db.preferences.find_one({"_id": PREFS_ID}):
+            self.db.preferences.insert_one({"_id": PREFS_ID, "last_digest_slot": slot})
+            return True
+        return False
+
+    def get_articles(self, ids: list[str]) -> list[Article]:
+        return [Article.from_doc(d) for d in self.db.articles.find({"_id": {"$in": ids}})]
+
+    def list_follows(self) -> list[FollowedStory]:
+        return [FollowedStory.from_doc(d) for d in self.db.follows.find().sort("created_at", -1)]
+
+    def get_follow(self, follow_id: str) -> FollowedStory | None:
+        d = self.db.follows.find_one({"_id": follow_id})
+        return FollowedStory.from_doc(d) if d else None
+
+    def save_follow(self, f: FollowedStory) -> None:
+        self.db.follows.replace_one({"_id": f.id}, f.to_doc(), upsert=True)
+
+    def delete_follow(self, follow_id: str) -> bool:
+        return self.db.follows.delete_one({"_id": follow_id}).deleted_count > 0
